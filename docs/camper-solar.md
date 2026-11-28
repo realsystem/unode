@@ -113,16 +113,46 @@ hotspot and on Starlink Wi-Fi:
   samples for 24 h) and daily totals from the controller (generation today, Ah today). Survives only until a
   restart; flash storage of history is a later decision (flash wear, see CLAUDE.md persisted counters rule).
 
-## Optional home HA link
+## Home Assistant link (MQTT), both ends
 
-- When the node joins the home Wi-Fi (the same Wi-Fi client slot as Starlink: a list of networks, strongest first),
-  it also publishes to the home Mosquitto broker with MQTT discovery. Names (stable):
-  "Camper battery voltage", "Camper battery percentage", "Camper PV power", "Camper charging state",
-  "Camper generation today", "Node status".
-- If the broker is unreachable, nothing else changes: standalone is the normal mode.
-- Starlink and home Wi-Fi in the same node means a list of known networks; ESPHome supports several `networks:`.
-  Which one wins when both are in range: UNVERIFIED, prefer the home one by order in the list.
+Same transport as the generator node (Mosquitto add-on on the HA Pi, MQTT discovery), so HA needs no new integration.
 
+**Node end** (`esphome/unode-camper-poc.yaml`):
+- Joins the home Wi-Fi when in range (list of networks, home first), connects to the broker, publishes discovery and state.
+- Topics: `unode/camper_01/<type>/<entity>/state` (retained discovery under `homeassistant/...`), availability on
+  `unode/camper_01/status` (`online`, last will `offline`). Keepalive 15 s, so the broker marks the node offline
+  about 22 s after it disappears (same rule as the generator node).
+- The node never depends on the broker: `reboot_timeout: 0s` for Wi-Fi and MQTT (the ESPHome default reboots after 15 min
+  without a connection, which would be wrong in a camper far from home). Away from home the broker is unreachable and
+  the node just keeps serving its own page.
+- When the Rover stops answering (3 polls), values are set to unknown on the page and sent as `nan` over MQTT; "Rover link"
+  turns OFF. How HA shows `nan` is UNVERIFIED (HA end test below).
+- Entity names are the stable HA names: "Camper battery voltage", "Camper battery percentage", "Camper charge current",
+  "Camper PV power" (and PV voltage/current), "Camper load power" (and voltage/current), "Camper charging state",
+  "Camper generation today", "Camper consumption today", "Camper charge Ah today", "Camper generation total",
+  "Camper battery temperature", "Camper controller temperature", "Camper load output", "Rover link", "Node status";
+  diagnostics: WiFi signal, Uptime, Wi-Fi network, Wi-Fi SSID, IP address.
+- **Test data switch** ("Camper test data", off after every restart): feeds made-up Rover values (a 10-minute "sun" cycle,
+  built with a good CRC and fed in two pieces like real notifications) through the same parsing code, so the whole chain
+  can be tested without a Rover. Test only: remove it or keep it in the config entity category before field use.
+
+**HA end** (`homeassistant/camper.yaml`, a package):
+- Entities come from discovery. The package adds an alert-enable switch, a low-battery voltage setting
+  (default 12.0 V, UNVERIFIED: set from the real battery) and two alerts: battery low (below the setting for 10 min)
+  and "solar controller not reachable" (Rover link OFF for 10 min while the node is online).
+- "Node offline" is deliberately **not** an alert: the camper is normally away from home Wi-Fi.
+- Notification service is `notify.notify` (change to the phone's service).
+
+**Test results (2026-11-28, ESP32-CAM, home Wi-Fi, broker on the HA Pi, no Rover)**
+
+| Test | Result |
+|---|---|
+| Node connects, publishes discovery for all entities and `status online` | VERIFIED (read from the broker) |
+| Test-data switch on: all values arrive on their state topics within one poll and match the generator (for example battery 12.7 V, PV 18.5 V, state `boost`, Rover link ON) | VERIFIED (broker) |
+| Test-data switch off: Rover link OFF after 3 polls (about 20 s), numeric values `nan`, charging state `unknown` | VERIFIED (broker) |
+| HA shows the entities under one device "UNODE Camper" with correct units | UNVERIFIED until checked in HA |
+| HA handling of `nan`; the two alerts firing | UNVERIFIED until checked in HA |
+| Broker marks the node offline after power is pulled (last will) | UNVERIFIED |
 ## Power (UNVERIFIED arithmetic)
 
 - An ESP32 with Wi-Fi hotspot and BLE client draws roughly 100 to 150 mA at 5 V (about 0.5 to 0.75 W).
