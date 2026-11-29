@@ -166,6 +166,10 @@ Same transport as the generator node (Mosquitto add-on on the HA Pi, MQTT discov
   Offline for HA about 3-4 minutes meanwhile. One boot only: a power cycle also returns to the normal list.
 - A first run with a deliberately wrong password and no hotspot reachable ended `did not connect: no attempt in 120 s`
   (VERIFIED from the broker; the cause was not established).
+- **Real run (2026-11-28, VERIFIED from the broker, ESP32-CAM near the phone):** connected to the phone hotspot after 12 s,
+  channel 4, WPA2/WPA3-PSK, -67 dBm, got an address on the phone's network, stayed 120 s, went back to the normal list on its own;
+  HA showed the node offline for about 3 min 10 s and the result afterwards. Not yet checked: opening the node's page from the phone
+  while it was on the hotspot, and the Rover reading during that time.
 - Why this exists: it tests, from HA and without driving away, that the node can join a different network and be
   reached there, and what the driver sees of that network.
 
