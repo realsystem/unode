@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The UNODE node serves plain HTTP on the local network (no certificate). Android blocks cleartext by default, and
+    network-security-config cannot match "any private IP", so cleartext is allowed for the app. The app only talks to
+    the address of the UNODE node found on the local network or typed by the user; it contains no other network code.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

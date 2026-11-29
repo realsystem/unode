@@ -1,0 +1,17 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+build/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+# Release signing: never commit the key or its passwords
+keystore.properties
+*.jks
+*.keystore
+/dist/
+.kotlin/

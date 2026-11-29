@@ -2,7 +2,7 @@
 - Small self-powered monitoring nodes (ESP + sensors) for simple off-grid equipment (generator, solar well pump), reporting to Home Assistant on a Raspberry Pi 5 at a remote farm. Iteration 1 is a POC on existing ESP8266 devkits + SW-420; iteration 2 hardware is not chosen yet.
 
 ## Commands
-- No build system, tests, lint or CI exist in the repo yet.
+- No CI exists. The firmware has no unit tests; the phone app in `android/` has its own Gradle build and unit tests (below).
 - Dev box is the owner's Windows PC (ESPHome CLI via `python -m pip install esphome`, run from `esphome/`); HA is used only for MQTT/integration, not the ESPHome add-on. Setup guide: docs/poc-generator.md.
 - Validate a node config: `esphome config esphome/unode-gen-poc.yaml` (unverified; needs `esphome/secrets.yaml`)
 - Compile: `esphome compile esphome/unode-gen-poc.yaml` (unverified)
@@ -15,6 +15,7 @@
 ## Architecture
 - `esphome/` — one ESPHome YAML per node (`unode-gen-poc.yaml` = generator node) + `secrets.yaml.example`.
 - `examples/` — standalone Arduino bench sketches; not node firmware.
+- `android/` — UNODE Monitor, the native Android phone app (Kotlin, Compose): finds a node by mDNS/network scan, checks its `/status`, shows status and IP. Build: `cd android; gradlew.bat assembleRelease testDebugUnitTest` (JDK 17+, Android SDK 37.2; see android/README.md). The release APK is copied to `C:\shared\UNODEMonitor-release.apk`.
 - `homeassistant/` — HA side, separate from the firmware and reusable on any HA: blueprints (generic alerts), packages (one per node type), mosquitto ACL example. See homeassistant/README.md.
 - `tools/camper-build.py` — builds/flashes the camper node with secrets from one private .env (not secrets.yaml).
 - Data flow: node → trailer Wi-Fi (2.4 GHz) → MQTT (Mosquitto add-on on the HA Pi) → HA entities via MQTT discovery. HA does all logging and alerting.
@@ -31,6 +32,7 @@
 - Keep HA-facing entity names stable (automations depend on them): "Generator running", "Generator run hours", "Node status".
 - Persisted counters: `globals` with `restore_value` + `preferences: flash_write_interval: 10min` (flash wear).
 - Tunables go in `substitutions` (e.g. `run_threshold`), set from field data.
+- Android signing key (`android/unode-release.jks`) and `android/keystore.properties` are secrets: git-ignored, never commit, never print the passwords.
 - Design/engineering claims in docs and PRs are marked VERIFIED (from owner or cited source) or UNVERIFIED (needs test).
 - Work on a branch and open a PR; do not push to `main` directly.
 
