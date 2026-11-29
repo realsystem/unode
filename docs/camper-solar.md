@@ -154,36 +154,26 @@ Same transport as the generator node (Mosquitto add-on on the HA Pi, MQTT discov
 | HA shows the entities under one device "UNODE Camper" with correct units | UNVERIFIED until checked in HA |
 | HA handling of `nan`; the two alerts firing | UNVERIFIED until checked in HA |
 | Broker marks the node offline after power is pulled (last will) | UNVERIFIED |
-## Wi-Fi boot sequence: phone hotspot, then Starlink, then normal (with a report)
+## Wi-Fi: phone hotspot, then Starlink, then home; SOS on the LED; hostname
 
-Decided 2026-11-28 (owner). Reason: a plain priority list did not make the node join the phone hotspot after a restart
-(the owner saw no client on the phone), and ESPHome gives no report of what it found.
+Decided 2026-11-28 (owner), replacing a first idea (a timed boot sequence with a report, removed).
 
-- **Every boot** runs three phases, kept across the reboots in between by a counter in flash:
-  1. **Phone hotspot only, 3 minutes** (`probe_s: 180`). The node stays the whole time even after it connected, so it shows
-     as a client on the phone.
-  2. **Starlink only, 3 minutes.**
-  3. **Normal list**, ordered home (10), Starlink (5), phone hotspot (1): the node joins home, reconnects to MQTT and HA
-     shows the report. Away from home this phase lands on Starlink or the phone.
-- A power cycle during a phase repeats that phase. The first 6 minutes after any restart are therefore spent off the home
-  network (HA sees the node offline for about 6.5 minutes). This is a diagnostic mode: when the Wi-Fi order is settled,
-  the sequence is to be removed.
-- **Report** in the existing HA text sensor "Camper phone hotspot test" (kept for continuity), one short line per phase,
-  for example `PHONE: connected in 12s, ch4 WPA2/WPA3 -67dBm ip 10.x.x.x | STARLINK: not seen (scan heard 9 networks)`.
-  Cases: connected (time, channel, security, signal, address), failed (tries, not found, rejected, last reason code,
-  "seen by scan"), no attempt (seen by an own Wi-Fi scan at 15, 60 and 120 s, or not seen with the number of networks
-  heard). An HA notification repeats it (`homeassistant/camper.yaml`).
-- Earlier, with a temporary switch, the node joined the phone hotspot in 12 s (channel 4, WPA2/WPA3-PSK, -67 dBm) and
-  returned on its own (VERIFIED from the broker, 2026-11-28). A first run with the hotspot not reachable ended
-  `did not connect`, cause not established.
-- UNVERIFIED: that the hotspot `UNODE-Camper` starts when no network can be joined; the sequence itself (new code).
-
-## Secrets and building
-
-Secrets are not in the repo and not in ESPHome's `secrets.yaml`. The camper YAML reads them with `!env_var`, and
-`tools/camper-build.py` loads one private `.env` file (default `../home_automation/.env`, or `UNODE_ENV_FILE`) and passes only
-the 14 keys this node needs to ESPHome: `python tools/camper-build.py check | compile | upload [host] | run [host]`.
-Values are never printed. The `.env` file also holds secrets for other projects; they are not read.
+- **Rule:** join whichever of the three networks is available, highest priority first: phone hotspot (10), the camper's Starlink (5),
+  home (1). Names and passwords are in the private `.env`. A network that is not in range is skipped. Away from home the broker
+  is unreachable and MQTT simply waits.
+- **SOS:** if none of the three can be joined for 45 s, the red LED (GPIO33) sends SOS in Morse (... --- ...), repeated until a
+  network is joined. After a while the node also starts its own hotspot `UNODE-Camper` (UNVERIFIED for this build).
+- **What was seen** (VERIFIED, owner and broker, 2026-11-28): the node joined the phone hotspot in 12 s (channel 4, WPA2/WPA3-PSK,
+  -67 dBm), and in a later run showed as a client on both the phone hotspot and Starlink, with its web page reachable by IP.
+- **Lesson from the removed boot sequence** (VERIFIED: it was flashed and the node never rejoined home): after the last phase the node did
+  not come back to the home Wi-Fi even with the phone hotspot and Starlink off. The cause was not found, so the sequence code was
+  removed instead of fixed. Whether the plain priority list prefers priority over signal strength when several networks are in
+  range is UNVERIFIED.
+- **Hostname:** the node's name is `unode-camper-01` (ESPHome uses it as the DHCP hostname and announces it with mDNS), so
+  `http://unode-camper-01.local` should work on any network it joins, **if the client does mDNS**. iPhone and Windows do;
+  Android browsers often do not. A router's DHCP name list (`unode-camper-01` without `.local`) works only where that router
+  does DNS for DHCP names. On the phone hotspot and Starlink this is UNVERIFIED; the address is also shown in the HA
+  sensor "IP address". Fallback: use the IP address.
 
 ## MQTT access control (own user, own topics)
 
