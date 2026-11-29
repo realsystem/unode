@@ -120,6 +120,9 @@ globals:
   - id: last_ok_ms          # millis() of the last good answer
     type: uint32_t
     initial_value: "0"
+  - id: cleared_once
+    type: bool
+    initial_value: "false"
   - id: have_data
     type: bool
     initial_value: "false"
@@ -187,9 +190,10 @@ script:
           id(ah_in_today).publish_state(camper::u16(37));
           id(gen_total).publish_state(camper::u32(59) * 0.001f);
           id(charge_state).publish_state(camper::charge_state(camper::frame[68]));
-          id(load_on).publish_state((camper::frame[67] & 0x80) != 0);
+          id(load_on).publish_state((camper::frame[67] & 0x80) ? "on" : "off");
           id(last_ok_ms) = millis();
           id(have_data) = true;
+          id(cleared_once) = false;
       - script.execute: blink
 
   # Answers stopped (Rover off, out of range): show "unknown" instead of stale numbers, on the page and in HA.
@@ -204,9 +208,19 @@ script:
           id(gen_today).publish_state(NAN); id(cons_today).publish_state(NAN);
           id(ah_in_today).publish_state(NAN); id(gen_total).publish_state(NAN);
           id(charge_state).publish_state("unknown");
+          id(load_on).publish_state("unknown");
           ESP_LOGW("rover", "no answer for 3 polls: values cleared");
 
 interval:
+  # After a restart with no Rover answer yet: publish "unknown" once, so HA does not keep old values.
+  - interval: 20s
+    then:
+      - if:
+          condition:
+            lambda: 'return !id(have_data) && !id(cleared_once);'
+          then:
+            - lambda: 'id(cleared_once) = true;'
+            - script.execute: clear_rover
   # No network of the three for 45 s: SOS on the red LED, repeated until one is joined.
   - interval: 5s
     then:
@@ -262,89 +276,119 @@ sensor:
   - platform: template
     id: soc
     name: "Camper battery percentage"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: battery
     unit_of_measurement: "%"
     accuracy_decimals: 0
   - platform: template
     id: batt_v
     name: "Camper battery voltage"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: voltage
     unit_of_measurement: "V"
     accuracy_decimals: 1
   - platform: template
     id: batt_a
     name: "Camper charge current"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: current
     unit_of_measurement: "A"
     accuracy_decimals: 2
   - platform: template
     id: batt_t
     name: "Camper battery temperature"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: temperature
     unit_of_measurement: "\u00B0C"
     accuracy_decimals: 0
   - platform: template
     id: ctrl_t
     name: "Camper controller temperature"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: temperature
     unit_of_measurement: "\u00B0C"
     accuracy_decimals: 0
   - platform: template
     id: pv_v
     name: "Camper PV voltage"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: voltage
     unit_of_measurement: "V"
     accuracy_decimals: 1
   - platform: template
     id: pv_a
     name: "Camper PV current"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: current
     unit_of_measurement: "A"
     accuracy_decimals: 2
   - platform: template
     id: pv_w
     name: "Camper PV power"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: power
     unit_of_measurement: "W"
     accuracy_decimals: 0
   - platform: template
     id: load_v
     name: "Camper load voltage"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: voltage
     unit_of_measurement: "V"
     accuracy_decimals: 1
   - platform: template
     id: load_a
     name: "Camper load current"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: current
     unit_of_measurement: "A"
     accuracy_decimals: 2
   - platform: template
     id: load_w
     name: "Camper load power"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: power
     unit_of_measurement: "W"
     accuracy_decimals: 0
   - platform: template
     id: gen_today
     name: "Camper generation today"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: energy
     unit_of_measurement: "Wh"
     accuracy_decimals: 0
   - platform: template
     id: cons_today
     name: "Camper consumption today"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: energy
     unit_of_measurement: "Wh"
     accuracy_decimals: 0
   - platform: template
     id: ah_in_today
     name: "Camper charge Ah today"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     unit_of_measurement: "Ah"
     accuracy_decimals: 0
   - platform: template
     id: gen_total
     name: "Camper generation total"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: energy
     unit_of_measurement: "kWh"
     accuracy_decimals: 1
@@ -361,6 +405,11 @@ text_sensor:
   - platform: template
     id: charge_state
     name: "Camper charging state"
+    retain: false          # no stale value kept on the broker
+  - platform: template
+    id: load_on
+    name: "Camper load output"     # on / off / unknown (a text sensor so it can be unknown)
+    retain: false
   # Which Wi-Fi the node is on (the SSID) and its address.
   - platform: wifi_info
     ssid:
@@ -374,9 +423,6 @@ binary_sensor:
   # Node connected to the MQTT broker (HA shows it unavailable when the node drops off).
   - platform: status
     name: "Node status"
-  - platform: template
-    id: load_on
-    name: "Camper load output"
   # ON while good answers keep arriving (within 3 poll intervals).
   - platform: template
     name: "Rover link"
