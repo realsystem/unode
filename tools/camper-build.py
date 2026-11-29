@@ -19,7 +19,6 @@ Settings (environment variables, all optional):
 .env format: one `key: value` (or key=value) per line; `#` starts a comment. Keys used by the camper node:
     wifi_ssid wifi_password starlink_ca_ssid starlink_ca_password phone_ap_ssid phone_ap_password
     ap_password ota_password web_user web_password rover_mac mqtt_broker mqtt_user mqtt_password
-(`phoen_ap_password` is accepted as an alias of `phone_ap_password`, because of an old typo.)
 """
 import os
 import subprocess
@@ -30,7 +29,6 @@ REPO = Path(__file__).resolve().parent.parent
 KEYS = ["wifi_ssid", "wifi_password", "starlink_ca_ssid", "starlink_ca_password", "phone_ap_ssid",
         "phone_ap_password", "ap_password", "ota_password", "web_user", "web_password", "rover_mac",
         "mqtt_broker", "mqtt_user", "mqtt_password"]
-ALIASES = {"phone_ap_password": ["phoen_ap_password"]}
 YAML = "unode-camper-poc.yaml"
 
 
@@ -59,10 +57,8 @@ def main() -> int:
     data = load_env(env_path)
     found, missing = {}, []
     for k in KEYS:
-        for name in [k] + ALIASES.get(k, []):
-            if data.get(name):
-                found[k] = data[name]
-                break
+        if data.get(k):
+            found[k] = data[k]
         else:
             missing.append(k)
     if args[0] == "check":
