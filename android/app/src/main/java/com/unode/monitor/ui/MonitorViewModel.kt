@@ -165,7 +165,11 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
     // --- camper: temperature, photo, daily stats (need the node login) ----------------------------------------
 
     fun saveLogin(user: String, password: String) {
-        viewModelScope.launch { repo.saveLogin(user, password) }
+        viewModelScope.launch {
+            runCatching { repo.saveLogin(user, password) }.onFailure {
+                _ui.update { s -> s.copy(camper = s.camper.copy(message = "Could not save the login")) }
+            }
+        }
     }
 
     /** Reads `/camper.json` (and the photo when a new one exists) unless a read or a photo request is already running. */

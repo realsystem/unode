@@ -10,7 +10,10 @@ import com.unode.monitor.model.Login
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.ConnectionPool
@@ -74,20 +77,29 @@ class CamperClient(
         } catch (e: IllegalArgumentException) {
             return CamperResult.Failed("Bad address")
         }
-        return try {
-            clientFor(login).newCall(request).await().use { response ->
-                when {
-                    response.code == 401 -> CamperResult.Failed("Wrong node user or password", needsLogin = true)
-                    response.code == 404 -> CamperResult.Failed("Nothing there yet (HTTP 404)")
-                    response.code == 409 -> CamperResult.Failed("The node is busy; try again")
-                    !response.isSuccessful -> CamperResult.Failed("HTTP ${response.code}")
-                    else -> read(response)
+        // Everything runs on the IO dispatcher: reading the body (the photo is ~40 KB) is blocking network I/O, which
+        // Android forbids on the main thread.
+        return withContext(Dispatchers.IO) {
+            try {
+                clientFor(login).newCall(request).await().use { response ->
+                    when {
+                        response.code == 401 -> CamperResult.Failed("Wrong node user or password", needsLogin = true)
+                        response.code == 404 -> CamperResult.Failed("Nothing there yet (HTTP 404)")
+                        response.code == 409 -> CamperResult.Failed("The node is busy; try again")
+                        !response.isSuccessful -> CamperResult.Failed("HTTP ${response.code}")
+                        else -> read(response)
+                    }
                 }
+            } catch (e: SocketTimeoutException) {
+                CamperResult.Failed("Timeout")
+            } catch (e: IOException) {
+                CamperResult.Failed(e.message?.take(80) ?: "No connection")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Never crash the app because of a bad reply or an odd device: show a short message instead.
+                CamperResult.Failed("Error: ${e.javaClass.simpleName}")
             }
-        } catch (e: SocketTimeoutException) {
-            CamperResult.Failed("Timeout")
-        } catch (e: IOException) {
-            CamperResult.Failed(e.message?.take(80) ?: "No connection")
         }
     }
 
