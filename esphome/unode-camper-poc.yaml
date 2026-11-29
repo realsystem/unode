@@ -184,19 +184,6 @@ interval:
             lambda: 'return id(have_data) && (millis() - id(last_ok_ms)) > 3UL * ${poll_s} * 1000UL;'
           then:
             - script.execute: clear_rover
-  # TEST ONLY: with the "Camper test data" switch on, a synthetic answer replaces the Rover's.
-  - interval: ${poll_s}s
-    then:
-      - if:
-          condition:
-            switch.is_on: test_data
-          then:
-            - lambda: |-
-                std::vector<uint8_t> a = camper::test_answer(millis() / 1000);
-                camper::start_request(millis());
-                int r = camper::feed(std::vector<uint8_t>(a.begin(), a.begin() + 20));
-                if (r == 0) r = camper::feed(std::vector<uint8_t>(a.begin() + 20, a.end()));
-                if (r == 1) id(publish_rover).execute();
   - interval: ${poll_s}s
     then:
       - if:
@@ -363,15 +350,6 @@ binary_sensor:
     device_class: connectivity
     lambda: |-
       return id(have_data) && (millis() - id(last_ok_ms)) < 3UL * ${poll_s} * 1000UL;
-
-switch:
-  # TEST ONLY: feed made-up Rover values (10-minute sun cycle) to test the page, MQTT and HA without a Rover.
-  - platform: template
-    id: test_data
-    name: "Camper test data"
-    optimistic: true
-    restore_mode: ALWAYS_OFF
-    entity_category: config
 
 button:
   - platform: restart

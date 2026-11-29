@@ -52,32 +52,6 @@ inline int feed(const std::vector<uint8_t> &chunk) {
   return ok ? 1 : -1;
 }
 
-// TEST ONLY (switch "Camper test data" in the YAML): builds a 73-byte answer with a good CRC and slowly changing
-// values (a 10-minute "sun" cycle), so the whole chain can be tested without a Rover. It is fed through feed()
-// in two pieces, like real notifications.
-inline std::vector<uint8_t> test_answer(uint32_t t_s) {
-  std::vector<uint8_t> f(FRAME_LEN, 0);
-  f[0] = 0xFF; f[1] = 0x03; f[2] = 68;
-  auto put = [&](size_t off, uint16_t v) { f[off] = v >> 8; f[off + 1] = v & 0xFF; };
-  float ph = (t_s % 600) / 600.0f;
-  float sun = ph < 0.5f ? ph * 2 : (1 - ph) * 2;            // 0..1..0
-  put(3, 60 + (uint16_t) (35 * sun));                        // state of charge %
-  put(5, 124 + (uint16_t) (20 * sun));                       // battery 12.4..14.4 V
-  put(7, (uint16_t) (1500 * sun));                           // charge current up to 15 A
-  f[9] = 31; f[10] = 22;                                     // controller / battery temperature C
-  put(11, 124); put(13, 120); put(15, 15);                   // load 12.4 V 1.2 A 15 W
-  put(17, 180 + (uint16_t) (30 * sun));                      // PV 18..21 V
-  put(19, (uint16_t) (1100 * sun));                          // PV up to 11 A
-  put(21, (uint16_t) (200 * sun));                           // PV up to 200 W
-  put(37, 25); put(41, 310); put(43, 150);                   // Ah in, Wh generated, Wh consumed today
-  put(59, 0); put(61, 1234);                                 // 1.234 kWh total
-  f[67] = 0x80;                                              // load on
-  f[68] = sun > 0.7f ? 2 : (sun > 0.1f ? 4 : 0);             // MPPT, boost, off
-  uint16_t c = crc16(f.data(), FRAME_LEN - 2);
-  f[FRAME_LEN - 2] = c & 0xFF; f[FRAME_LEN - 1] = c >> 8;
-  return f;
-}
-
 inline uint16_t u16(size_t off) { return ((uint16_t) frame[off] << 8) | frame[off + 1]; }
 inline uint32_t u32(size_t off) { return ((uint32_t) u16(off) << 16) | u16(off + 2); }
 

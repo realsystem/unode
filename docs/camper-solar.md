@@ -134,9 +134,8 @@ Same transport as the generator node (Mosquitto add-on on the HA Pi, MQTT discov
   "Camper generation today", "Camper consumption today", "Camper charge Ah today", "Camper generation total",
   "Camper battery temperature", "Camper controller temperature", "Camper load output", "Rover link", "Node status";
   diagnostics: WiFi signal, Uptime, Wi-Fi network, Wi-Fi SSID, IP address.
-- **Test data switch** ("Camper test data", off after every restart): feeds made-up Rover values (a 10-minute "sun" cycle,
-  built with a good CRC and fed in two pieces like real notifications) through the same parsing code, so the whole chain
-  can be tested without a Rover. Test only: remove it or keep it in the config entity category before field use.
+- A "Camper test data" switch (made-up Rover values through the same parser) was used for the first broker tests and
+  then **removed** (2026-11-28) now that the real Rover is read.
 
 **HA end** (`homeassistant/camper.yaml`, a package):
 - Entities come from discovery. The package adds an alert-enable switch, a low-battery voltage setting
@@ -150,8 +149,8 @@ Same transport as the generator node (Mosquitto add-on on the HA Pi, MQTT discov
 | Test | Result |
 |---|---|
 | Node connects, publishes discovery for all entities and `status online` | VERIFIED (read from the broker) |
-| Test-data switch on: all values arrive on their state topics within one poll and match the generator (for example battery 12.7 V, PV 18.5 V, state `boost`, Rover link ON) | VERIFIED (broker) |
-| Test-data switch off: Rover link OFF after 3 polls (about 20 s), numeric values `nan`, charging state `unknown` | VERIFIED (broker) |
+| (with the since-removed test-data switch on) all values arrive on their state topics within one poll and match the generator (for example battery 12.7 V, PV 18.5 V, state `boost`, Rover link ON) | VERIFIED (broker) |
+| (switch off) Rover link OFF after 3 polls (about 20 s), numeric values `nan`, charging state `unknown` | VERIFIED (broker) |
 | HA shows the entities under one device "UNODE Camper" with correct units | UNVERIFIED until checked in HA |
 | HA handling of `nan`; the two alerts firing | UNVERIFIED until checked in HA |
 | Broker marks the node offline after power is pulled (last will) | UNVERIFIED |
