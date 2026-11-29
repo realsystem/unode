@@ -154,19 +154,29 @@ Same transport as the generator node (Mosquitto add-on on the HA Pi, MQTT discov
 | HA shows the entities under one device "UNODE Camper" with correct units | UNVERIFIED until checked in HA |
 | HA handling of `nan`; the two alerts firing | UNVERIFIED until checked in HA |
 | Broker marks the node offline after power is pulled (last will) | UNVERIFIED |
-## Wi-Fi sequence: phone hotspot, then Starlink, then home
+## Wi-Fi boot sequence: phone hotspot, then Starlink, then normal (with a report)
 
-- Decided 2026-11-28 (owner): the node tries the **phone hotspot first, then the camper's Starlink, then the home Wi-Fi**
-  (priorities 10, 5, 1 in `esphome/unode-camper-poc.yaml`; names and passwords in the private `.env`). A network that is not in
-  range is skipped. If none can be joined, the node starts its own hotspot `UNODE-Camper` (UNVERIFIED), and never reboots for it.
-- Consequence: with the phone hotspot on, the node prefers it even when the home Wi-Fi is in range, and so cannot reach
-  the home broker (MQTT to HA pauses). Turn the phone hotspot off and the node returns to Starlink or home after it reconnects.
-  Whether it switches by itself while it is still connected to a lower-priority network is UNVERIFIED: ESPHome normally
-  chooses a network only when it (re)connects.
-- Tested before this decision with a temporary HA switch (removed): the node joined the phone hotspot in 12 s (channel 4,
-  WPA2/WPA3-PSK, -67 dBm), got an address on the phone's network, and returned to the normal list after 120 s
-  (VERIFIED from the broker, 2026-11-28). Not checked: opening the node's page from the phone, Rover reading on the hotspot.
-- A first run of that test with a wrong password and the hotspot not reachable ended `did not connect` (cause not established).
+Decided 2026-11-28 (owner). Reason: a plain priority list did not make the node join the phone hotspot after a restart
+(the owner saw no client on the phone), and ESPHome gives no report of what it found.
+
+- **Every boot** runs three phases, kept across the reboots in between by a counter in flash:
+  1. **Phone hotspot only, 3 minutes** (`probe_s: 180`). The node stays the whole time even after it connected, so it shows
+     as a client on the phone.
+  2. **Starlink only, 3 minutes.**
+  3. **Normal list**, ordered home (10), Starlink (5), phone hotspot (1): the node joins home, reconnects to MQTT and HA
+     shows the report. Away from home this phase lands on Starlink or the phone.
+- A power cycle during a phase repeats that phase. The first 6 minutes after any restart are therefore spent off the home
+  network (HA sees the node offline for about 6.5 minutes). This is a diagnostic mode: when the Wi-Fi order is settled,
+  the sequence is to be removed.
+- **Report** in the existing HA text sensor "Camper phone hotspot test" (kept for continuity), one short line per phase,
+  for example `PHONE: connected in 12s, ch4 WPA2/WPA3 -67dBm ip 10.x.x.x | STARLINK: not seen (scan heard 9 networks)`.
+  Cases: connected (time, channel, security, signal, address), failed (tries, not found, rejected, last reason code,
+  "seen by scan"), no attempt (seen by an own Wi-Fi scan at 15, 60 and 120 s, or not seen with the number of networks
+  heard). An HA notification repeats it (`homeassistant/camper.yaml`).
+- Earlier, with a temporary switch, the node joined the phone hotspot in 12 s (channel 4, WPA2/WPA3-PSK, -67 dBm) and
+  returned on its own (VERIFIED from the broker, 2026-11-28). A first run with the hotspot not reachable ended
+  `did not connect`, cause not established.
+- UNVERIFIED: that the hotspot `UNODE-Camper` starts when no network can be joined; the sequence itself (new code).
 
 ## Secrets and building
 

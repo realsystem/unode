@@ -18,6 +18,13 @@ substitutions:
   name: unode-camper-01
   friendly_name: UNODE Camper
   poll_s: "10"          # seconds between Rover reads (the community project uses 30)
+  probe_s: "180"        # Wi-Fi boot sequence: seconds on the phone hotspot, then on Starlink, before the normal list
+  phone_ssid: !env_var phone_ap_ssid
+  phone_password: !env_var phone_ap_password
+  star_ssid: !env_var starlink_ca_ssid
+  star_password: !env_var starlink_ca_password
+  home_ssid: !env_var wifi_ssid
+  home_password: !env_var wifi_password
   scan_all: "false"    # "true": log every named Bluetooth device nearby (to find the BT-1's address)
 
 esphome:
@@ -25,6 +32,40 @@ esphome:
   friendly_name: ${friendly_name}
   includes:
     - unode_camper_rover.h
+  on_boot:
+    # After the saved values are loaded (600) and before Wi-Fi starts (250). The Wi-Fi list depends on the phase kept in
+    # flash: 0 = phone hotspot only, 1 = Starlink only, 2 = normal list (home first) and report. Each of the first two
+    # ends with a reboot after ${probe_s} s, which moves "chain" on. A power cycle in a phase repeats that phase.
+    priority: 550
+    then:
+      - lambda: |-
+          id(phase) = id(chain);
+          if (id(phase) > 2) id(phase) = 0;
+          wifi::global_wifi_component->clear_sta();
+          wifi::WiFiAP ap;
+          if (id(phase) == 0) {
+            ap.set_ssid("${phone_ssid}"); ap.set_password("${phone_password}");
+            wifi::global_wifi_component->add_sta(ap);
+            camper::wseq::begin("${phone_ssid}");
+            id(probing) = true;
+          } else if (id(phase) == 1) {
+            ap.set_ssid("${star_ssid}"); ap.set_password("${star_password}");
+            wifi::global_wifi_component->add_sta(ap);
+            camper::wseq::begin("${star_ssid}");
+            id(probing) = true;
+          } else {
+            ap.set_ssid("${home_ssid}"); ap.set_password("${home_password}"); ap.set_priority(10);
+            wifi::global_wifi_component->add_sta(ap);
+            wifi::WiFiAP s2;
+            s2.set_ssid("${star_ssid}"); s2.set_password("${star_password}"); s2.set_priority(5);
+            wifi::global_wifi_component->add_sta(s2);
+            wifi::WiFiAP p2;
+            p2.set_ssid("${phone_ssid}"); p2.set_password("${phone_password}"); p2.set_priority(1);
+            wifi::global_wifi_component->add_sta(p2);
+            id(chain) = 0;                            // the next real boot starts the sequence again
+            global_preferences->sync();
+          }
+          ESP_LOGW("wseq", "boot phase %u (0 phone, 1 Starlink, 2 normal)", (unsigned) id(phase));
 
 esp32:
   board: esp32cam
@@ -39,6 +80,7 @@ ota:
     password: !env_var ota_password
 
 wifi:
+  # (Replaced at every boot by the Wi-Fi boot sequence in on_boot; this list is the compile-time default.)
   # Sequence when the node (re)connects: phone hotspot first, then the camper's Starlink, then home.
   # Higher priority is tried first; a network that is not in range is skipped.
   networks:
@@ -122,6 +164,31 @@ globals:
   - id: have_data
     type: bool
     initial_value: "false"
+  # --- Wi-Fi boot sequence ---
+  - id: chain               # phase for the next boot, kept in flash (0 phone, 1 Starlink, 2 normal)
+    type: uint8_t
+    restore_value: true
+    initial_value: "0"
+  - id: phase               # phase of this boot
+    type: uint8_t
+    initial_value: "0"
+  - id: probing
+    type: bool
+    initial_value: "false"
+  - id: probe_secs
+    type: uint16_t
+    initial_value: "0"
+  - id: conn_at             # second of the phase when the node connected (0 = not connected yet)
+    type: uint16_t
+    initial_value: "0"
+  - id: res_phone           # result of the phone-hotspot phase, kept in flash
+    type: std::array<uint8_t, 48>       # a camper::wseq::PhaseRes, packed with store()/load()
+    restore_value: true
+    initial_value: "std::array<uint8_t, 48>{}"
+  - id: res_star
+    type: std::array<uint8_t, 48>
+    restore_value: true
+    initial_value: "std::array<uint8_t, 48>{}"
 
 output:
   - platform: gpio
@@ -177,6 +244,27 @@ script:
           ESP_LOGW("rover", "no answer for 3 polls: values cleared");
 
 interval:
+  # Wi-Fi boot sequence: ${probe_s} s on the phone hotspot, then ${probe_s} s on Starlink (each ends with a reboot),
+  # then the normal list. The node stays for the whole time even when it connected, so it shows as a client on the phone.
+  - interval: 1s
+    then:
+      - lambda: |-
+          if (!id(probing)) return;
+          id(probe_secs) += 1;
+          if (id(conn_at) == 0 && wifi::global_wifi_component->is_connected()) {
+            id(conn_at) = id(probe_secs);
+            camper::wseq::capture();
+          }
+          if (id(conn_at) == 0 && (id(probe_secs) == 15 || id(probe_secs) == 60 || id(probe_secs) == 120) &&
+              !camper::wseq::scan_found)
+            camper::wseq::scan_once();
+          if (id(probe_secs) < ${probe_s}) return;
+          camper::wseq::PhaseRes r = camper::wseq::make_result(id(conn_at));
+          camper::wseq::store(id(phase) == 0 ? id(res_phone).data() : id(res_star).data(), r);
+          id(chain) = id(phase) + 1;
+          global_preferences->sync();
+          ESP_LOGW("wseq", "phase %u done (%s), rebooting", (unsigned) id(phase), r.conn ? "connected" : "not connected");
+          App.safe_reboot();
   - interval: 5s
     then:
       - if:
@@ -328,6 +416,19 @@ text_sensor:
       if (wifi::global_wifi_component->is_connected())
         return std::string("Joined: ") + id(wifi_ssid_ts).state;
       return std::string("Own hotspot: UNODE-Camper (no network joined)");
+  # What the boot sequence found on the phone hotspot and on Starlink (kept across restarts). Same name as the
+  # earlier test sensor, so the HA entity and the HA automation keep working.
+  - platform: template
+    name: "Camper phone hotspot test"
+    update_interval: 60s
+    lambda: |-
+      camper::wseq::PhaseRes p = camper::wseq::load(id(res_phone).data());
+      camper::wseq::PhaseRes s = camper::wseq::load(id(res_star).data());
+      if (!p.valid && !s.valid) return std::string("no Wi-Fi boot test run yet");
+      char a[120], b[120];
+      camper::wseq::describe(p, "PHONE", a, sizeof a);
+      camper::wseq::describe(s, "STARLINK", b, sizeof b);
+      return std::string(a) + " | " + b;
   - platform: wifi_info
     ssid:
       id: wifi_ssid_ts
