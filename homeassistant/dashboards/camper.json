@@ -1,0 +1,243 @@
+{
+  "views": [
+    {
+      "title": "Camper",
+      "path": "camper",
+      "icon": "mdi:truck-camper",
+      "cards": [
+        {
+          "type": "horizontal-stack",
+          "cards": [
+            {
+              "type": "gauge",
+              "entity": "sensor.unode_camper_camper_battery_percentage",
+              "name": "Battery",
+              "min": 0,
+              "max": 100,
+              "severity": {
+                "green": 60,
+                "yellow": 30,
+                "red": 0
+              }
+            },
+            {
+              "type": "gauge",
+              "entity": "sensor.unode_camper_camper_pv_power",
+              "name": "Solar",
+              "min": 0,
+              "max": 400,
+              "severity": {
+                "green": 100,
+                "yellow": 20,
+                "red": 0
+              }
+            },
+            {
+              "type": "gauge",
+              "entity": "sensor.unode_camper_camper_load_power",
+              "name": "Load",
+              "min": 0,
+              "max": 200
+            }
+          ]
+        },
+        {
+          "type": "entities",
+          "title": "Solar controller",
+          "entities": [
+            {
+              "entity": "binary_sensor.unode_camper_rover_link",
+              "name": "Rover link"
+            },
+            {
+              "entity": "sensor.unode_camper_camper_battery_voltage",
+              "name": "Battery voltage"
+            },
+            {
+              "entity": "sensor.unode_camper_camper_charge_current",
+              "name": "Charge current"
+            },
+            {
+              "entity": "sensor.unode_camper_camper_charging_state",
+              "name": "Charging"
+            },
+            {
+              "entity": "sensor.unode_camper_camper_pv_voltage",
+              "name": "Solar voltage"
+            },
+            {
+              "entity": "sensor.unode_camper_camper_pv_current",
+              "name": "Solar current"
+            },
+            {
+              "entity": "sensor.unode_camper_camper_load_voltage",
+              "name": "Load voltage"
+            },
+            {
+              "entity": "sensor.unode_camper_camper_load_current",
+              "name": "Load current"
+            },
+            {
+              "entity": "sensor.unode_camper_camper_load_output",
+              "name": "Load output"
+            },
+            {
+              "entity": "sensor.unode_camper_camper_battery_temperature",
+              "name": "Battery temperature"
+            },
+            {
+              "entity": "sensor.unode_camper_camper_controller_temperature",
+              "name": "Controller temperature"
+            }
+          ]
+        },
+        {
+          "type": "entities",
+          "title": "Today and total",
+          "entities": [
+            {
+              "entity": "sensor.unode_camper_camper_generation_today",
+              "name": "Generation today"
+            },
+            {
+              "entity": "sensor.unode_camper_camper_consumption_today",
+              "name": "Consumption today"
+            },
+            {
+              "entity": "sensor.unode_camper_camper_charge_ah_today",
+              "name": "Charge today"
+            },
+            {
+              "entity": "sensor.unode_camper_camper_generation_total",
+              "name": "Generation total"
+            },
+            {
+              "entity": "sensor.unode_camper_camper_last_daily_stats",
+              "name": "Last daily stats (SD card)"
+            }
+          ]
+        },
+        {
+          "type": "history-graph",
+          "title": "Battery and solar, 24 h",
+          "hours_to_show": 24,
+          "entities": [
+            {
+              "entity": "sensor.unode_camper_camper_battery_voltage",
+              "name": "Battery V"
+            },
+            {
+              "entity": "sensor.unode_camper_camper_pv_power",
+              "name": "Solar W"
+            },
+            {
+              "entity": "sensor.unode_camper_camper_load_power",
+              "name": "Load W"
+            }
+          ]
+        },
+        {
+          "type": "entities",
+          "title": "Cabin",
+          "entities": [
+            {
+              "entity": "sensor.unode_camper_camper_cabin_temperature",
+              "name": "Temperature"
+            },
+            {
+              "entity": "sensor.unode_camper_camper_cabin_humidity",
+              "name": "Humidity"
+            }
+          ]
+        },
+        {
+          "type": "history-graph",
+          "title": "Cabin, 24 h",
+          "hours_to_show": 24,
+          "entities": [
+            {
+              "entity": "sensor.unode_camper_camper_cabin_temperature",
+              "name": "Temperature"
+            },
+            {
+              "entity": "sensor.unode_camper_camper_cabin_humidity",
+              "name": "Humidity"
+            }
+          ]
+        },
+        {
+          "type": "vertical-stack",
+          "cards": [
+            {
+              "type": "picture-entity",
+              "entity": "camera.unode_camper_01_local",
+              "name": "Last photo",
+              "show_state": false,
+              "camera_view": "auto"
+            },
+            {
+              "type": "horizontal-stack",
+              "cards": [
+                {
+                  "type": "button",
+                  "entity": "button.unode_camper_take_photo",
+                  "name": "Take photo",
+                  "icon": "mdi:camera",
+                  "show_state": false,
+                  "tap_action": {
+                    "action": "toggle"
+                  }
+                },
+                {
+                  "type": "button",
+                  "entity": "button.unode_camper_save_stats_now",
+                  "name": "Save stats now",
+                  "icon": "mdi:content-save",
+                  "show_state": false,
+                  "tap_action": {
+                    "action": "toggle"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "entities",
+              "entities": [
+                {
+                  "entity": "sensor.unode_camper_camper_last_photo",
+                  "name": "Photo file"
+                },
+                {
+                  "entity": "sensor.unode_camper_sd_card",
+                  "name": "SD card"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "entities",
+          "title": "Node",
+          "entities": [
+            {
+              "entity": "sensor.unode_camper_wi_fi_ssid",
+              "name": "Wi-Fi"
+            },
+            {
+              "entity": "sensor.unode_camper_ip_address",
+              "name": "IP address"
+            },
+            {
+              "entity": "input_boolean.camper_alerts_on",
+              "name": "Alerts on"
+            },
+            {
+              "entity": "input_number.camper_low_battery_voltage",
+              "name": "Low battery limit"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
