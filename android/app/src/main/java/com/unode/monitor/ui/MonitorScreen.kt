@@ -1,0 +1,273 @@
+package com.unode.monitor.ui
+
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.unode.monitor.model.ConnectionState
+import com.unode.monitor.model.Endpoint
+import com.unode.monitor.model.ManualTest
+import com.unode.monitor.model.MonitorUiState
+import com.unode.monitor.ui.theme.StatusAmber
+import com.unode.monitor.ui.theme.StatusGreen
+import com.unode.monitor.ui.theme.StatusRed
+import java.text.DateFormat
+import java.util.Date
+import kotlinx.coroutines.delay
+
+/** The whole app: one screen, no navigation. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MonitorScreen(
+    ui: MonitorUiState,
+    onRefresh: () -> Unit,
+    onOpenWeb: () -> Unit,
+    onSaveManual: (enabled: Boolean, address: String) -> Unit,
+    onTestManual: (address: String) -> Unit,
+    onGrantLocalNetwork: () -> Unit,
+) {
+    Scaffold(
+        topBar = {
+            CenterAlignedTopAppBar(
+                title = { Text("UNODE Monitor", fontWeight = FontWeight.SemiBold) },
+                colors = TopAppBarDefaults.topAppBarColors(),
+            )
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            StatusIndicator(ui.state)
+            ui.message?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (!ui.localNetworkAllowed) PermissionCard(onGrantLocalNetwork)
+            DeviceCard(ui)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = onRefresh, modifier = Modifier.weight(1f)) { Text("Rediscover") }
+                Button(onClick = onOpenWeb, enabled = ui.endpoint != null, modifier = Modifier.weight(1f)) {
+                    Text("Open UNODE webpage")
+                }
+            }
+            ManualCard(ui, onSaveManual, onTestManual)
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun StatusIndicator(state: ConnectionState) {
+    val (color, label) = when (state) {
+        ConnectionState.CONNECTED -> StatusGreen to "CONNECTED"
+        ConnectionState.SEARCHING -> StatusAmber to "SEARCHING"
+        ConnectionState.DISCONNECTED -> StatusRed to "DISCONNECTED"
+    }
+    // The pulse only animates while searching; Compose animations stop by themselves when the app is not visible.
+    val pulse = if (state == ConnectionState.SEARCHING) {
+        rememberInfiniteTransition(label = "pulse").animateFloat(
+            initialValue = 0.4f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+            label = "pulseAlpha",
+        ).value
+    } else {
+        1f
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(
+            modifier = Modifier
+                .size(160.dp)
+                .clip(CircleShape)
+                .background(color.copy(alpha = 0.18f))
+                .semantics { contentDescription = "Connection status: $label" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(120.dp).alpha(pulse).clip(CircleShape).background(color))
+        }
+        Text(label, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = color)
+    }
+}
+
+@Composable
+private fun DeviceCard(ui: MonitorUiState) {
+    val now = rememberSecondTicker()
+    val timeFormat = remember { DateFormat.getTimeInstance(DateFormat.MEDIUM) }
+    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            InfoRow("Device", ui.deviceName ?: "-")
+            InfoRow("IP address", ui.endpoint?.display ?: "-")
+            InfoRow("HTTP port", ui.endpoint?.port?.toString() ?: "-")
+            InfoRow("Status", ui.state.name.lowercase().replaceFirstChar { it.uppercase() })
+            InfoRow("Response time", ui.responseMs?.let { "$it ms" } ?: "-")
+            InfoRow(
+                "Last response",
+                ui.lastSuccessMillis?.let { "${timeFormat.format(Date(it))} (${formatAgo(now - it)})" } ?: "never",
+            )
+            InfoRow("Device uptime", ui.uptimeSeconds?.let { formatUptime(it) } ?: "-")
+            InfoRow("Found by", ui.foundBy ?: "-")
+        }
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun PermissionCard(onGrant: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Local network access is off", fontWeight = FontWeight.SemiBold)
+            Text(
+                "Android 17 asks for permission before an app may talk to devices on your Wi-Fi or hotspot. " +
+                    "Without it the UNODE node cannot be found.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Button(onClick = onGrant) { Text("Allow") }
+        }
+    }
+}
+
+@Composable
+private fun ManualCard(
+    ui: MonitorUiState,
+    onSave: (Boolean, String) -> Unit,
+    onTest: (String) -> Unit,
+) {
+    var enabled by remember(ui.manual.enabled) { mutableStateOf(ui.manual.enabled) }
+    var address by rememberSaveable(ui.manual.address) { mutableStateOf(ui.manual.address) }
+    val parsed = Endpoint.parse(address)
+    val invalid = address.isNotBlank() && parsed == null
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f)) {
+                    Text("Manual address", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Only if automatic discovery does not find the UNODE node.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = enabled, onCheckedChange = { enabled = it })
+            }
+            OutlinedTextField(
+                value = address,
+                onValueChange = { address = it },
+                label = { Text("IP address (for example 192.168.43.20)") },
+                isError = invalid,
+                supportingText = if (invalid) ({ Text("Not a valid IP address or host name") }) else null,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = { onTest(address) },
+                    enabled = parsed != null && ui.manualTest != ManualTest.Running,
+                    modifier = Modifier.weight(1f),
+                ) { Text(if (ui.manualTest == ManualTest.Running) "Testing..." else "Test") }
+                Button(
+                    onClick = { onSave(enabled, address) },
+                    enabled = !(enabled && parsed == null),
+                    modifier = Modifier.weight(1f),
+                ) { Text("Save") }
+            }
+            when (val t = ui.manualTest) {
+                is ManualTest.Done -> Text(
+                    if (t.ok) "OK: ${t.text}" else "Failed: ${t.text}",
+                    color = if (t.ok) StatusGreen else StatusRed,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                else -> {}
+            }
+            if (!enabled && ui.manual.enabled) {
+                Text("Press Save to return to automatic discovery.", style = MaterialTheme.typography.bodySmall)
+            }
+            HorizontalDivider()
+            Text(
+                "Automatic discovery needs no setup: it browses mDNS and, if that fails, scans the phone's own network.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** Current time that updates once a second, but only while the app is visible (no wake-ups in the background). */
+@Composable
+private fun rememberSecondTicker(): Long {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                now = System.currentTimeMillis()
+                delay(1000)
+            }
+        }
+    }
+    return now
+}

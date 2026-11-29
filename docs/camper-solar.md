@@ -106,6 +106,7 @@ hotspot and on Starlink Wi-Fi:
 - **Interface:** ESPHome `web_server` (HTTP REST `GET /sensor/<id>` and a live event stream), entity ids frozen
   like the HA names. The app is a client of that; a plain browser page works from day one. Whether the ESPHome
   native API is a better fit for the app is open (see Open items).
+- **Phone app:** the UNODE Monitor Android app lives in `android/` of this repo; it uses the `/status` endpoint below.
 - **`/status` for the phone app (VERIFIED 2026-11-28, flashed):** `GET http://<node>/status` returns
   `{"device":"unode-camper-01","status":"online","uptime":<seconds>}` (HTTP 200, `application/json`) with **no password**, because the
   UNODE Monitor app sends none. It comes from the local ESPHome component `esphome/components/unode_status` (ESP32 only, registered
