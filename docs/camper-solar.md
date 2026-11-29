@@ -9,8 +9,10 @@ Status: design decided 2026-11-28. Bench firmware `esphome/unode-camper-poc.yaml
 The board is an ESP32-CAM (camera unused); the owner chose it over ESP8266 + CC2541 (see "Why ESP32").
 Bench so far (2026-11-28, VERIFIED): the config compiles with ESPHome 2026.11.0 (ESP-IDF, 66 % of flash), the CRC routine
 reproduces the known request bytes `FF 03 01 00 00 22 D1 F1`, the flashed node boots, joins Wi-Fi and serves its web page and
-event stream with all entities. **Not yet done:** reading the real Rover (BT-1 not yet powered/near), comparison with the
-Renogy app, Wi-Fi + Bluetooth stability, hotspot.
+event stream with all entities.
+Real Rover read (2026-11-28, VERIFIED, seen on the node page): the node found the BT-1 (name `BT-TH-<8 hex>`, about -60 dBm
+at a few metres), connected, and showed battery 13.2 V / 100 %, PV 18.3 V 0.16 A 3 W, charging state MPPT, totals, Rover link ON.
+**Not yet done:** comparison of each value with the Renogy app, long-run stability (Wi-Fi + Bluetooth together), hotspot.
 
 ## Why ESP32 (not ESP8266 + a BLE module)
 

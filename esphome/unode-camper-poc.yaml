@@ -15,6 +15,7 @@ substitutions:
   name: unode-camper-01
   friendly_name: UNODE Camper
   poll_s: "10"          # seconds between Rover reads (the community project uses 30)
+  scan_all: "false"     # "true": log every named Bluetooth device nearby (to find the BT-1's address)
 
 esphome:
   name: ${name}
@@ -71,11 +72,25 @@ esp32_ble_tracker:
   on_ble_advertise:
     - then:
         - lambda: |-
+            // scan_all "true" logs every named Bluetooth device once per 20 s (to find a module whose name is not "BT-...").
             static uint32_t last = 0;
-            if (millis() - last > 5000 && strncmp(x.get_name().c_str(), "BT-", 3) == 0) {
+            static std::string seen[16];
+            static uint32_t seen_ms[16];
+            const bool bt1 = strncmp(x.get_name().c_str(), "BT-", 3) == 0;
+            if (bt1 && millis() - last > 5000) {
               last = millis();
               ESP_LOGI("scan", "Renogy BT module: %s  name '%s'  rssi %d", x.address_str().c_str(),
                        x.get_name().c_str(), x.get_rssi());
+            } else if (!bt1 && ${scan_all} && x.get_name().length() > 0) {
+              int slot = -1;
+              for (int i = 0; i < 16; i++) if (seen[i] == x.address_str()) { slot = i; break; }
+              if (slot < 0) { for (int i = 0; i < 16; i++) if (seen[i].empty()) { slot = i; break; } }
+              if (slot < 0) slot = 0;
+              if (seen[slot] != x.address_str() || millis() - seen_ms[slot] > 20000) {
+                seen[slot] = x.address_str(); seen_ms[slot] = millis();
+                ESP_LOGI("scan", "BLE device: %s  name '%s'  rssi %d", x.address_str().c_str(),
+                         x.get_name().c_str(), x.get_rssi());
+              }
             }
 
 ble_client:
