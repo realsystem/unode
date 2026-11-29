@@ -11,6 +11,22 @@ fun formatAgo(millis: Long): String {
     }
 }
 
+/** "21.7 °C (71.1 °F)", "-" when unknown. */
+fun formatTemperature(celsius: Double?): String =
+    if (celsius == null) "-" else String.format(java.util.Locale.US, "%.1f °C (%.1f °F)", celsius, celsius * 9 / 5 + 32)
+
+/** "13.25 V": the number with [decimals] places and the unit, "-" when unknown. */
+fun formatNumber(value: Double?, unit: String, decimals: Int): String =
+    if (value == null) "-" else String.format(java.util.Locale.US, "%.${decimals}f", value) + unit
+
+/** `photo_20261129_093516.jpg` -> "2026-11-29 09:35:16"; any other name is shown as it is; null gives "". */
+fun formatPhotoName(name: String?): String {
+    if (name == null) return ""
+    val m = Regex("""^photo_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})\.jpg$""").matchEntire(name) ?: return name
+    val g = m.groupValues
+    return "${g[1]}-${g[2]}-${g[3]} ${g[4]}:${g[5]}:${g[6]}"
+}
+
 /** Uptime in seconds as "45 s", "3 min 5 s", "2 h 10 min", "1 d 4 h". */
 fun formatUptime(seconds: Long): String = when {
     seconds < 60 -> "$seconds s"

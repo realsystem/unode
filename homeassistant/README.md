@@ -35,3 +35,25 @@ Nothing here has been loaded in a real HA yet (UNVERIFIED).
 `sensor.unode_camper_camper_battery_voltage`, `binary_sensor.unode_camper_rover_link`, `sensor.unode_camper_wi_fi_ssid`,
 `sensor.unode_camper_ip_address`. Rover values go `unavailable` about 45 s after the Rover stops answering (the node sets an expiry), so
 alerts that watch them ignore a silent Rover.
+
+Camper node entities added with the SD card and camera (VERIFIED 2026-11-29): `sensor.unode_camper_camper_cabin_temperature`,
+`sensor.unode_camper_camper_cabin_humidity` (shown in the HA unit system, so 20.9 C appears as 69.6 F),
+`button.unode_camper_take_photo`, `button.unode_camper_save_stats_now`, `sensor.unode_camper_camper_last_daily_stats`
+(last row of stats.csv on the SD card), `sensor.unode_camper_camper_last_photo`, `sensor.unode_camper_sd_card`.
+
+## Camper photo in HA (Generic Camera, one time)
+
+The photo is a file on the node, so HA reads it as a Generic Camera, not through MQTT. Settings, Devices & services, Add
+integration, "Generic Camera": Still Image URL `http://unode-camper-01.local/sd/latest.jpg`, user and password = the node
+web login, advanced: authentication `digest`, verify SSL off. The same steps can be done through the config-flow REST API
+(`/api/config/config_entries/flow`, handler `generic`); that is how the owner's HA was set up. Press "Take photo" (button
+above) and the camera shows the new picture on its next refresh. The entry stores the node login in the owner's HA only, not
+in this repo. If `.local` does not resolve on a HA, use the node's IP address instead.
+
+## Camper dashboard
+
+`dashboards/camper.json` is the Lovelace config of the owner's "Camper" dashboard (URL `/camper-unode`): battery, solar and load
+gauges, Rover values, today/total energy, 24 h history, cabin temperature and humidity, the last photo with Take photo and Save
+stats now buttons, and the node's Wi-Fi/IP. It uses the entity ids above. To reuse it on another HA: Settings, Dashboards, Add
+dashboard (the URL needs a hyphen), open it, three dots, Raw configuration editor, paste the file (JSON is valid YAML). A dashboard
+can also be created and filled with the websocket calls `lovelace/dashboards/create` and `lovelace/config/save`.

@@ -225,9 +225,48 @@ could read and write every topic on the Pi. With an ACL it can only touch its ow
 5. **Install:** fused 12 V feed, 5 V buck, small box, antenna position away from the metal roof if possible.
 6. **Phone app** (separate design).
 
+## Cabin temperature and humidity (DHT11)
+
+Implemented in `esphome/unode-camper-poc.yaml` (compiles; UNVERIFIED on hardware until wired and flashed).
+- Wiring: data to GPIO13 (free on the ESP32-CAM, not a boot-strapping pin), VCC to 3V3, GND to GND; a bare 3-pin part
+  needs a 4.7-10 k pull-up from data to 3V3 (breakout boards have one).
+- HA entities (MQTT discovery): "Camper cabin temperature", "Camper cabin humidity"; read every 30 s, `expire_after: 120s`
+  so a dead sensor shows unavailable.
+- DHT11 limits (datasheet): 0-50 C (+-2 C), 20-80 %RH (+-5 %). It reads nothing below 0 C, so it is no use for freezing
+  checks; a DHT22 or DS18B20 would be the upgrade (same pin idea, one YAML change).
+
+## SD card, daily stats and photo
+
+Implemented in `esphome/components/unode_sd` (local component) and `unode-camper-poc.yaml`. VERIFIED on the bench
+2026-11-29 (AI-Thinker ESP32-CAM, 16 GB card): mount, stats row, photo, download over Wi-Fi, HA camera, phone app tests.
+- **Card:** on-board slot in SDMMC 1-bit mode (CLK GPIO14, CMD GPIO15, D0 GPIO2). FAT32, up to 32 GB. Long file names are
+  enabled in the sdkconfig. Sub-folders could not be created on the test card, so files sit in the card root:
+  `stats.csv`, `photo_<YYYYMMDD_HHMMSS>.jpg`, `last.txt` (name of the newest photo). Remove the card to flash over USB
+  (it holds GPIO2 high); flashing over Wi-Fi is unaffected.
+- **Daily stats:** at 23:55 local time (SNTP, `timezone` substitution) one CSV row: battery V, charge %, generation Wh,
+  consumption Wh, charge Ah, cabin temperature and humidity, Wi-Fi dBm. Empty cell = Rover not answering. The button
+  "Save stats now" writes a row immediately.
+- **Photo:** button "Take photo" (HA, `/camper` page, phone app). 1280x1024 JPEG (~40 KB), the first 3 frames are dropped so
+  exposure settles. The camera is idle between photos (`idle_framerate: 0 fps`).
+- **Node endpoints (all behind the web_server login except `/status`):** `GET /camper` (page: temperature, humidity, photo
+  button, last photo, last stats), `GET /camper.json`, `POST /camper/photo`, `GET /sd/latest.jpg`, `GET /sd/stats.csv`.
+- **HA:** MQTT entities "Take photo", "Save stats now", "Camper last daily stats", "Camper last photo", "SD card"; the
+  photo itself is a Generic Camera (still image URL `http://unode-camper-01.local/sd/latest.jpg`, digest login), see
+  `homeassistant/README.md`.
+- **Phone app:** a Camper card (temperature, humidity, Take photo, last photo, last stats). It needs the node login, stored
+  on the phone with the password encrypted by the Android Keystore. The app answers the digest challenge, so the password
+  is never sent.
+- **Memory (important):** camera + SD + BLE + Wi-Fi do not fit in internal RAM; with the default settings a photo download
+  stalled and MQTT dropped. Fixed with `CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP` (Wi-Fi/lwip buffers in PSRAM) and
+  `power_save_mode: none` (the node is always on 12 V). `psram:` is therefore required, so GPIO16 (PSRAM chip select) is not
+  usable.
+- **MQ-6 gas sensor: not implemented.** No safe free pin on the ESP32-CAM (ADC2 pins do not work with Wi-Fi, GPIO12 is a
+  boot-strapping pin, GPIO4 drives the flash LED, GPIO16 is the PSRAM chip select). An ADS1115 on the camera I2C bus
+  (GPIO26/27) would be the way if it comes back; it is not a certified gas alarm either way.
+
 ## Later add-ons (not designed yet)
 
-Second battery or chassis voltage (ADC with a resistor divider), fridge or cabin temperature, door switch,
+Second battery or chassis voltage (ADC with a resistor divider), fridge temperature, door switch,
 tilt/shock sensor, GPS, a relay for a load. Each one gets its own entry here when the owner picks it. Anything that
 connects to the vehicle's wiring (OBD-II, CAN) is read-only unless the owner decides otherwise.
 

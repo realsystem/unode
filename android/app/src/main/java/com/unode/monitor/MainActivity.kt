@@ -63,6 +63,8 @@ class MainActivity : ComponentActivity() {
                         onOpenWeb = { ui.endpoint?.let { openInBrowser(context, it.webUrl) } },
                         onSaveManual = vm::saveManual,
                         onTestManual = vm::testManual,
+                        onTakePhoto = vm::takePhoto,
+                        onSaveLogin = vm::saveLogin,
                         onGrantLocalNetwork = {
                             if (Build.VERSION.SDK_INT >= 37) permissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
                         },

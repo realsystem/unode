@@ -44,4 +44,6 @@ data class MonitorUiState(
     val manualTest: ManualTest? = null,
     /** False only on Android 17+ while the local-network permission is missing. */
     val localNetworkAllowed: Boolean = true,
+    /** Temperature, photo and daily stats from the node (needs the node login). */
+    val camper: CamperUiState = CamperUiState(),
 )
