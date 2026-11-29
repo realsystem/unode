@@ -225,9 +225,19 @@ could read and write every topic on the Pi. With an ACL it can only touch its ow
 5. **Install:** fused 12 V feed, 5 V buck, small box, antenna position away from the metal roof if possible.
 6. **Phone app** (separate design).
 
+## Cabin temperature and humidity (DHT11)
+
+Implemented in `esphome/unode-camper-poc.yaml` (compiles; UNVERIFIED on hardware until wired and flashed).
+- Wiring: data to GPIO13 (free on the ESP32-CAM, not a boot-strapping pin), VCC to 3V3, GND to GND; a bare 3-pin part
+  needs a 4.7-10 k pull-up from data to 3V3 (breakout boards have one).
+- HA entities (MQTT discovery): "Camper cabin temperature", "Camper cabin humidity"; read every 30 s, `expire_after: 120s`
+  so a dead sensor shows unavailable.
+- DHT11 limits (datasheet): 0-50 C (+-2 C), 20-80 %RH (+-5 %). It reads nothing below 0 C, so it is no use for freezing
+  checks; a DHT22 or DS18B20 would be the upgrade (same pin idea, one YAML change).
+
 ## Later add-ons (not designed yet)
 
-Second battery or chassis voltage (ADC with a resistor divider), fridge or cabin temperature, door switch,
+Second battery or chassis voltage (ADC with a resistor divider), fridge temperature, door switch,
 tilt/shock sensor, GPS, a relay for a load. Each one gets its own entry here when the owner picks it. Anything that
 connects to the vehicle's wiring (OBD-II, CAN) is read-only unless the owner decides otherwise.
 

@@ -403,6 +403,22 @@ sensor:
     device_class: energy
     unit_of_measurement: "kWh"
     accuracy_decimals: 1
+  # DHT11 cabin temperature/humidity. Data pin GPIO13 (free on the ESP32-CAM, not a boot-strapping pin), VCC 3V3, GND.
+  # Bare 3-pin DHT11 needs a 4.7-10 k pull-up from data to 3V3 (the 3-pin breakout boards already have it).
+  # DHT11 limits: 0-50 C (+-2 C), 20-80 %RH (+-5 %): no readings below 0 C. A failed read publishes nothing;
+  # expire_after makes HA show "unavailable" instead of a stale value.
+  - platform: dht
+    model: DHT11
+    pin: GPIO13
+    update_interval: 30s
+    temperature:
+      name: "Camper cabin temperature"
+      expire_after: 120s
+      retain: false
+    humidity:
+      name: "Camper cabin humidity"
+      expire_after: 120s
+      retain: false
   - platform: wifi_signal
     name: "WiFi signal"
     update_interval: 60s
