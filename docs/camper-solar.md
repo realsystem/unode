@@ -1,4 +1,4 @@
-# UNODE camper node (iteration 2): standalone solar charger monitor, plan
+﻿# UNODE camper node (iteration 2): standalone solar charger monitor, plan
 
 A node that lives inside a small truck camper, reads the Renogy Rover 40 charge controller over its Bluetooth
 module, and shows the data on the owner's phone **without a Raspberry Pi and without Home Assistant (HA)**.
@@ -9,8 +9,10 @@ Status: design decided 2026-11-28. Bench firmware `esphome/unode-camper-poc.yaml
 The board is an ESP32-CAM (camera unused); the owner chose it over ESP8266 + CC2541 (see "Why ESP32").
 Bench so far (2026-11-28, VERIFIED): the config compiles with ESPHome 2026.11.0 (ESP-IDF, 66 % of flash), the CRC routine
 reproduces the known request bytes `FF 03 01 00 00 22 D1 F1`, the flashed node boots, joins Wi-Fi and serves its web page and
-event stream with all entities. **Not yet done:** reading the real Rover (BT-1 not yet powered/near), comparison with the
-Renogy app, Wi-Fi + Bluetooth stability, hotspot.
+event stream with all entities.
+Real Rover read (2026-11-28, VERIFIED, seen on the node page): the node found the BT-1 (name `BT-TH-<8 hex>`, about -60 dBm
+at a few metres), connected, and showed battery 13.2 V / 100 %, PV 18.3 V 0.16 A 3 W, charging state MPPT, totals, Rover link ON.
+**Not yet done:** comparison of each value with the Renogy app, long-run stability (Wi-Fi + Bluetooth together), hotspot.
 
 ## Why ESP32 (not ESP8266 + a BLE module)
 
@@ -76,7 +78,7 @@ tested there with a Rover on a BT module, ESPHome BLE client):
 | Battery state of charge | 3 | 1 % |
 | Battery voltage | 5 | 0.1 V |
 | Battery (charge) current | 7 | 0.01 A |
-| Controller / battery temperature | 9 / 10 | 1 °C, bit 7 = negative |
+| Controller / battery temperature | 9 / 10 | 1 Â°C, bit 7 = negative |
 | Load voltage / current / power | 11 / 13 / 15 | 0.1 V / 0.01 A / 1 W |
 | PV voltage / current / power | 17 / 19 / 21 | 0.1 V / 0.01 A / 1 W |
 | Max charge / discharge power today | 33 / 35 | 1 W |
@@ -107,21 +109,93 @@ hotspot and on Starlink Wi-Fi:
 - **Hotspot and Starlink at once:** ESPHome starts the hotspot only as a fallback when the Wi-Fi client cannot
   connect (UNVERIFIED for 2026.11; to confirm). Planned behavior: join Starlink if it is in range, otherwise
   start the hotspot after a timeout. A switch to force the hotspot is a later option.
-- **Security:** hotspot password and web page login are set in `secrets.yaml` (never committed). Anything the app
+- **Security:** hotspot password and web page login come from the private `.env` file (never committed; see "Secrets and building"). Anything the app
   can change (load switch, later) needs its own login.
 - **History:** the app asks for it, the node does not need HA. Keep a ring buffer in RAM (for example 5-minute
   samples for 24 h) and daily totals from the controller (generation today, Ah today). Survives only until a
   restart; flash storage of history is a later decision (flash wear, see CLAUDE.md persisted counters rule).
 
-## Optional home HA link
+## Home Assistant link (MQTT), both ends
 
-- When the node joins the home Wi-Fi (the same Wi-Fi client slot as Starlink: a list of networks, strongest first),
-  it also publishes to the home Mosquitto broker with MQTT discovery. Names (stable):
-  "Camper battery voltage", "Camper battery percentage", "Camper PV power", "Camper charging state",
-  "Camper generation today", "Node status".
-- If the broker is unreachable, nothing else changes: standalone is the normal mode.
-- Starlink and home Wi-Fi in the same node means a list of known networks; ESPHome supports several `networks:`.
-  Which one wins when both are in range: UNVERIFIED, prefer the home one by order in the list.
+Same transport as the generator node (Mosquitto add-on on the HA Pi, MQTT discovery), so HA needs no new integration.
+
+**Node end** (`esphome/unode-camper-poc.yaml`):
+- Joins the home Wi-Fi when in range (list of networks, home first), connects to the broker, publishes discovery and state.
+- Topics: `unode/camper_01/<type>/<entity>/state` (retained discovery under `homeassistant/...`), availability on
+  `unode/camper_01/status` (`online`, last will `offline`). Keepalive 15 s, so the broker marks the node offline
+  about 22 s after it disappears (same rule as the generator node).
+- The node never depends on the broker: `reboot_timeout: 0s` for Wi-Fi and MQTT (the ESPHome default reboots after 15 min
+  without a connection, which would be wrong in a camper far from home). Away from home the broker is unreachable and
+  the node just keeps serving its own page.
+- When the Rover stops answering (3 polls), values are set to unknown on the page and sent as `nan` over MQTT; "Rover link"
+  turns OFF. How HA shows `nan` is UNVERIFIED (HA end test below).
+- Entity names are the stable HA names: "Camper battery voltage", "Camper battery percentage", "Camper charge current",
+  "Camper PV power" (and PV voltage/current), "Camper load power" (and voltage/current), "Camper charging state",
+  "Camper generation today", "Camper consumption today", "Camper charge Ah today", "Camper generation total",
+  "Camper battery temperature", "Camper controller temperature", "Camper load output", "Rover link", "Node status";
+  diagnostics: WiFi signal, Uptime, Wi-Fi SSID, IP address.
+- A "Camper test data" switch (made-up Rover values through the same parser) was used for the first broker tests and
+  then **removed** (2026-11-28) now that the real Rover is read.
+
+**HA end** (`homeassistant/camper.yaml`, a package):
+- Entities come from discovery. The package adds an alert-enable switch, a low-battery voltage setting
+  (default 12.0 V, UNVERIFIED: set from the real battery) and two alerts: battery low (below the setting for 10 min)
+  and "solar controller not reachable" (Rover link OFF for 10 min while the node is online).
+- "Node offline" is deliberately **not** an alert: the camper is normally away from home Wi-Fi.
+- Notification service is `notify.notify` (change to the phone's service).
+
+**Test results (2026-11-28, ESP32-CAM, home Wi-Fi, broker on the HA Pi, no Rover)**
+
+| Test | Result |
+|---|---|
+| Node connects, publishes discovery for all entities and `status online` | VERIFIED (read from the broker) |
+| (with the since-removed test-data switch on) all values arrive on their state topics within one poll and match the generator (for example battery 12.7 V, PV 18.5 V, state `boost`, Rover link ON) | VERIFIED (broker) |
+| (switch off) Rover link OFF after 3 polls (about 20 s), numeric values `nan`, charging state `unknown` | VERIFIED (broker) |
+| HA shows the entities under one device "UNODE Camper" with correct units | UNVERIFIED until checked in HA |
+| HA handling of `nan`; the two alerts firing | UNVERIFIED until checked in HA |
+| Broker marks the node offline after power is pulled (last will) | UNVERIFIED |
+## Wi-Fi: phone hotspot, then Starlink, then home; SOS on the LED; hostname
+
+Decided 2026-11-28 (owner), replacing a first idea (a timed boot sequence with a report, removed).
+
+- **Rule:** join whichever of the three networks is available, highest priority first: phone hotspot (10), the camper's Starlink (5),
+  home (1). Names and passwords are in the private `.env`. A network that is not in range is skipped. Away from home the broker
+  is unreachable and MQTT simply waits.
+- **SOS:** if none of the three can be joined for 45 s, the red LED (GPIO33) sends SOS in Morse (... --- ...), repeated until a
+  network is joined. After a while the node also starts its own hotspot `UNODE-Camper` (UNVERIFIED for this build).
+- **What was seen** (VERIFIED, owner and broker, 2026-11-28): the node joined the phone hotspot in 12 s (channel 4, WPA2/WPA3-PSK,
+  -67 dBm), and in a later run showed as a client on both the phone hotspot and Starlink, with its web page reachable by IP.
+- **Lesson from the removed boot sequence** (VERIFIED: it was flashed and the node never rejoined home): after the last phase the node did
+  not come back to the home Wi-Fi even with the phone hotspot and Starlink off. The cause was not found, so the sequence code was
+  removed instead of fixed. Whether the plain priority list prefers priority over signal strength when several networks are in
+  range is UNVERIFIED.
+- **Hostname:** the node's name is `unode-camper-01` (ESPHome uses it as the DHCP hostname and announces it with mDNS).
+  VERIFIED 2026-11-28: from the Windows PC on the home Wi-Fi, both `unode-camper-01.local` and `unode-camper-01` resolve.
+  VERIFIED (owner): on the **phone** (on its own hotspot, the node joined to it) `http://unode-camper-01.local` did **not** open;
+  the IP address did. So on the phone, use the IP address (shown in the HA sensor "IP address" and, while on the phone
+  hotspot, in the phone's hotspot client list). Not tested: Starlink. Likely cause (UNVERIFIED): Android browsers do not
+  resolve `.local` names. The future phone app can find the node itself (Android service discovery) instead of using a name.
+
+## MQTT access control (own user, own topics)
+
+Why: the node's firmware contains its MQTT password (anyone with physical access can read the ESP32's flash, UNVERIFIED here,
+but usual for ESP32 without flash encryption). With the shared broker user, a stolen node
+could read and write every topic on the Pi. With an ACL it can only touch its own.
+
+- Files: `homeassistant/mosquitto/accesscontrollist.example` (rules) and the two-file setup of the official Mosquitto app
+  ([docs](https://github.com/home-assistant/addons/blob/master/mosquitto/DOCS.md)): `/share/mosquitto/acl.conf` with
+  `acl_file /share/mosquitto/accesscontrollist`, the rules file next to it, and `customize: {active: true, folder: mosquitto}`.
+- Camper user `unode_camper`: read/write `unode/camper_01/#`, write its own discovery `homeassistant/+/unode-camper-01/+/config`,
+  read `homeassistant/status`. Nothing else. `addons` and `homeassistant` stay unrestricted (required by HA).
+- **Danger:** with an ACL active, every MQTT user not listed gets no access. List all existing clients first.
+- Rollout, in this order (so nothing breaks half-way):
+  1. Mosquitto app configuration: add a local login `unode_camper` with a new password (`logins:`), restart the app.
+  2. Put that user and password in `.env` as `mqtt_user` / `mqtt_password`; `python tools/camper-build.py run`; check the node
+     reconnects (HA shows it online). The ACL is not active yet, so this step is safe.
+  3. Create the two files in `/share/mosquitto/` (add all other existing users to the rules file), enable `customize`, restart the app.
+  4. `python tools/mqtt-acl-test.py` must print `RESULT: as expected`; check HA still shows the entities and the generator node.
+- Baseline before any ACL (VERIFIED 2026-11-28, with the shared user): the test shows 5 of 9 checks `ALLOWED` that must be denied,
+  so the test detects the missing ACL. The ACL itself is UNVERIFIED until step 4.
 
 ## Power (UNVERIFIED arithmetic)
 

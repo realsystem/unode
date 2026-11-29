@@ -3,11 +3,14 @@
 # Standalone: no HA, no Pi. Phone browser opens http://unode-camper-01.local (or the hotspot address).
 # Status: UNVERIFIED until the bench test against the real Rover (see "Steps" in the design doc).
 #
-# Secrets used (add to esphome/secrets.yaml, never commit): wifi_ssid, wifi_password, ap_password, ota_password,
-# web_user, web_password, rover_mac (Bluetooth address of the BT-1; see "Finding the BT-1" below).
+# Secrets: NOT in this repo and not in secrets.yaml. They come from environment variables (`!env_var`), which
+# tools/camper-build.py fills from one private .env file: wifi_ssid, wifi_password, starlink_ca_ssid,
+# starlink_ca_password, phone_ap_ssid, phone_ap_password, ap_password, ota_password, web_user, web_password,
+# rover_mac (Bluetooth address of the BT-1), mqtt_broker, mqtt_user, mqtt_password.
+# Build and flash with: python tools/camper-build.py compile|upload|run   (see docs/camper-solar.md).
 #
 # Finding the BT-1: power the Rover, flash with rover_mac set to 00:00:00:00:00:01, watch the log. A line
-# "Renogy BT module: <address>" shows its address; put it in secrets.yaml as rover_mac and reflash.
+# "Renogy BT module: <address>" shows its address; put it in the .env file as rover_mac and reflash.
 # (The BT-1 name usually starts with "BT-"; UNVERIFIED for this unit.)
 # Flashing the ESP32-CAM over USB: IO0 to GND at power-up (see docs/vision-addon.md). Later updates go over Wi-Fi.
 
@@ -15,6 +18,7 @@ substitutions:
   name: unode-camper-01
   friendly_name: UNODE Camper
   poll_s: "10"          # seconds between Rover reads (the community project uses 30)
+  scan_all: "false"    # "true": log every named Bluetooth device nearby (to find the BT-1's address)
 
 esphome:
   name: ${name}
@@ -32,25 +36,47 @@ logger:
 
 ota:
   - platform: esphome
-    password: !secret ota_password
+    password: !env_var ota_password
 
 wifi:
-  # Order = preference. Add the camper's Starlink network here as a second entry.
+  # Joins whichever of the three is available, highest priority first: phone hotspot, then the camper's
+  # Starlink, then home. A network that is not in range is skipped. If none can be joined, the red LED sends SOS
+  # (see the sos_led script) and the node starts its own hotspot after a while.
   networks:
-    - ssid: !secret wifi_ssid
-      password: !secret wifi_password
+    - ssid: !env_var phone_ap_ssid
+      password: !env_var phone_ap_password
+      priority: 10
+    - ssid: !env_var starlink_ca_ssid
+      password: !env_var starlink_ca_password
+      priority: 5
+    - ssid: !env_var wifi_ssid
+      password: !env_var wifi_password
+      priority: 1
+  # Standalone node: never reboot because a network is missing (default is a reboot after 15 min).
+  reboot_timeout: 0s
   # Hotspot: ESPHome starts it only when no network above can be joined (UNVERIFIED for this build).
   ap:
     ssid: "UNODE-Camper"
-    password: !secret ap_password
+    password: !env_var ap_password
+
+# Optional link to the home HA (design: docs/camper-solar.md, "Home Assistant link").
+# Away from home the broker is unreachable: the node keeps retrying quietly and everything else keeps working.
+mqtt:
+  broker: !env_var mqtt_broker
+  username: !env_var mqtt_user
+  password: !env_var mqtt_password
+  topic_prefix: unode/camper_01     # state topics: unode/camper_01/sensor/<name>/state
+  discovery: true
+  keepalive: 15s                    # the broker marks the node offline about 1.5 x this after it disappears
+  reboot_timeout: 0s                # standalone: no broker is normal, do not reboot
 
 web_server:
   port: 80
   local: true            # page files from the node itself: works with no internet
   auth:
     type: digest
-    username: !secret web_user
-    password: !secret web_password
+    username: !env_var web_user
+    password: !env_var web_password
 
 esp32_ble_tracker:
   scan_parameters:
@@ -58,15 +84,29 @@ esp32_ble_tracker:
   on_ble_advertise:
     - then:
         - lambda: |-
+            // scan_all "true" logs every named Bluetooth device once per 20 s (to find a module whose name is not "BT-...").
             static uint32_t last = 0;
-            if (millis() - last > 5000 && strncmp(x.get_name().c_str(), "BT-", 3) == 0) {
+            static std::string seen[16];
+            static uint32_t seen_ms[16];
+            const bool bt1 = strncmp(x.get_name().c_str(), "BT-", 3) == 0;
+            if (bt1 && millis() - last > 5000) {
               last = millis();
               ESP_LOGI("scan", "Renogy BT module: %s  name '%s'  rssi %d", x.address_str().c_str(),
                        x.get_name().c_str(), x.get_rssi());
+            } else if (!bt1 && ${scan_all} && x.get_name().length() > 0) {
+              int slot = -1;
+              for (int i = 0; i < 16; i++) if (seen[i] == x.address_str()) { slot = i; break; }
+              if (slot < 0) { for (int i = 0; i < 16; i++) if (seen[i].empty()) { slot = i; break; } }
+              if (slot < 0) slot = 0;
+              if (seen[slot] != x.address_str() || millis() - seen_ms[slot] > 20000) {
+                seen[slot] = x.address_str(); seen_ms[slot] = millis();
+                ESP_LOGI("scan", "BLE device: %s  name '%s'  rssi %d", x.address_str().c_str(),
+                         x.get_name().c_str(), x.get_rssi());
+              }
             }
 
 ble_client:
-  - mac_address: !secret rover_mac
+  - mac_address: !env_var rover_mac
     id: rover
     auto_connect: true
     on_connect:
@@ -80,6 +120,9 @@ globals:
   - id: last_ok_ms          # millis() of the last good answer
     type: uint32_t
     initial_value: "0"
+  - id: cleared_once
+    type: bool
+    initial_value: "false"
   - id: have_data
     type: bool
     initial_value: "false"
@@ -98,6 +141,35 @@ script:
       - output.turn_on: led
       - delay: 150ms
       - output.turn_off: led
+
+  # SOS in Morse on the red LED (... --- ...), repeated while no Wi-Fi network can be joined.
+  - id: sos_led
+    mode: single
+    then:
+      - repeat:
+          count: 3
+          then:
+            - output.turn_on: led
+            - delay: 200ms
+            - output.turn_off: led
+            - delay: 200ms
+      - delay: 400ms
+      - repeat:
+          count: 3
+          then:
+            - output.turn_on: led
+            - delay: 600ms
+            - output.turn_off: led
+            - delay: 200ms
+      - delay: 400ms
+      - repeat:
+          count: 3
+          then:
+            - output.turn_on: led
+            - delay: 200ms
+            - output.turn_off: led
+            - delay: 200ms
+      - delay: 3s
 
   - id: publish_rover
     then:
@@ -118,12 +190,56 @@ script:
           id(ah_in_today).publish_state(camper::u16(37));
           id(gen_total).publish_state(camper::u32(59) * 0.001f);
           id(charge_state).publish_state(camper::charge_state(camper::frame[68]));
-          id(load_on).publish_state((camper::frame[67] & 0x80) != 0);
+          id(load_on).publish_state((camper::frame[67] & 0x80) ? "on" : "off");
           id(last_ok_ms) = millis();
           id(have_data) = true;
+          id(cleared_once) = false;
       - script.execute: blink
 
+  # Answers stopped (Rover off, out of range): show "unknown" instead of stale numbers, on the page and in HA.
+  - id: clear_rover
+    then:
+      - lambda: |-
+          id(have_data) = false;
+          id(soc).publish_state(NAN);      id(batt_v).publish_state(NAN);   id(batt_a).publish_state(NAN);
+          id(ctrl_t).publish_state(NAN);   id(batt_t).publish_state(NAN);
+          id(load_v).publish_state(NAN);   id(load_a).publish_state(NAN);   id(load_w).publish_state(NAN);
+          id(pv_v).publish_state(NAN);     id(pv_a).publish_state(NAN);     id(pv_w).publish_state(NAN);
+          id(gen_today).publish_state(NAN); id(cons_today).publish_state(NAN);
+          id(ah_in_today).publish_state(NAN); id(gen_total).publish_state(NAN);
+          id(charge_state).publish_state("unknown");
+          id(load_on).publish_state("unknown");
+          ESP_LOGW("rover", "no answer for 3 polls: values cleared");
+
 interval:
+  # After a restart with no Rover answer yet: publish "unknown" once, so HA does not keep old values.
+  - interval: 20s
+    then:
+      - if:
+          condition:
+            lambda: 'return !id(have_data) && !id(cleared_once);'
+          then:
+            - lambda: 'id(cleared_once) = true;'
+            - script.execute: clear_rover
+  # No network of the three for 45 s: SOS on the red LED, repeated until one is joined.
+  - interval: 5s
+    then:
+      - if:
+          condition:
+            lambda: |-
+              static uint32_t since = 0;
+              if (wifi::global_wifi_component->is_connected()) { since = 0; return false; }
+              if (since == 0) since = millis();
+              return millis() - since > 45000;
+          then:
+            - script.execute: sos_led
+  - interval: 5s
+    then:
+      - if:
+          condition:
+            lambda: 'return id(have_data) && (millis() - id(last_ok_ms)) > 3UL * ${poll_s} * 1000UL;'
+          then:
+            - script.execute: clear_rover
   - interval: ${poll_s}s
     then:
       - if:
@@ -160,122 +276,153 @@ sensor:
   - platform: template
     id: soc
     name: "Camper battery percentage"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: battery
     unit_of_measurement: "%"
     accuracy_decimals: 0
   - platform: template
     id: batt_v
     name: "Camper battery voltage"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: voltage
     unit_of_measurement: "V"
     accuracy_decimals: 1
   - platform: template
     id: batt_a
     name: "Camper charge current"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: current
     unit_of_measurement: "A"
     accuracy_decimals: 2
   - platform: template
     id: batt_t
     name: "Camper battery temperature"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: temperature
-    unit_of_measurement: "°C"
+    unit_of_measurement: "\u00B0C"
     accuracy_decimals: 0
   - platform: template
     id: ctrl_t
     name: "Camper controller temperature"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: temperature
-    unit_of_measurement: "°C"
+    unit_of_measurement: "\u00B0C"
     accuracy_decimals: 0
   - platform: template
     id: pv_v
     name: "Camper PV voltage"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: voltage
     unit_of_measurement: "V"
     accuracy_decimals: 1
   - platform: template
     id: pv_a
     name: "Camper PV current"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: current
     unit_of_measurement: "A"
     accuracy_decimals: 2
   - platform: template
     id: pv_w
     name: "Camper PV power"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: power
     unit_of_measurement: "W"
     accuracy_decimals: 0
   - platform: template
     id: load_v
     name: "Camper load voltage"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: voltage
     unit_of_measurement: "V"
     accuracy_decimals: 1
   - platform: template
     id: load_a
     name: "Camper load current"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: current
     unit_of_measurement: "A"
     accuracy_decimals: 2
   - platform: template
     id: load_w
     name: "Camper load power"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: power
     unit_of_measurement: "W"
     accuracy_decimals: 0
   - platform: template
     id: gen_today
     name: "Camper generation today"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: energy
     unit_of_measurement: "Wh"
     accuracy_decimals: 0
   - platform: template
     id: cons_today
     name: "Camper consumption today"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: energy
     unit_of_measurement: "Wh"
     accuracy_decimals: 0
   - platform: template
     id: ah_in_today
     name: "Camper charge Ah today"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     unit_of_measurement: "Ah"
     accuracy_decimals: 0
   - platform: template
     id: gen_total
     name: "Camper generation total"
+    expire_after: 45s      # HA shows it unavailable when the Rover stops answering
+    retain: false          # no stale value kept on the broker
     device_class: energy
     unit_of_measurement: "kWh"
     accuracy_decimals: 1
   - platform: wifi_signal
     name: "WiFi signal"
     update_interval: 60s
+    entity_category: diagnostic
   - platform: uptime
     name: "Uptime"
     update_interval: 60s
+    entity_category: diagnostic
 
 text_sensor:
   - platform: template
     id: charge_state
     name: "Camper charging state"
-  # Which Wi-Fi the phone is talking through: a joined network, or the node's own hotspot.
-  - platform: template
-    name: "Wi-Fi network"
-    update_interval: 10s
-    lambda: |-
-      if (wifi::global_wifi_component->is_connected())
-        return std::string("Joined: ") + id(wifi_ssid_ts).state;
-      return std::string("Own hotspot: UNODE-Camper (no network joined)");
-  - platform: wifi_info
-    ssid:
-      id: wifi_ssid_ts
-      name: "Wi-Fi SSID"
-    ip_address:
-      name: "IP address"
-
-binary_sensor:
+    retain: false          # no stale value kept on the broker
   - platform: template
     id: load_on
-    name: "Camper load output"
+    name: "Camper load output"     # on / off / unknown (a text sensor so it can be unknown)
+    retain: false
+  # Which Wi-Fi the node is on (the SSID) and its address.
+  - platform: wifi_info
+    ssid:
+      name: "Wi-Fi SSID"
+      entity_category: diagnostic
+    ip_address:
+      name: "IP address"
+      entity_category: diagnostic
+
+binary_sensor:
+  # Node connected to the MQTT broker (HA shows it unavailable when the node drops off).
+  - platform: status
+    name: "Node status"
   # ON while good answers keep arriving (within 3 poll intervals).
   - platform: template
     name: "Rover link"

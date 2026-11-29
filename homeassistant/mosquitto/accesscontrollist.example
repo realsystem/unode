@@ -1,0 +1,33 @@
+# Mosquitto ACL for the Home Assistant "Mosquitto broker" app, with a restricted user for the camper node.
+# Copy to /share/mosquitto/accesscontrollist on the Pi (SMB share "share", folder mosquitto) and also create
+# /share/mosquitto/acl.conf containing exactly one line:   acl_file /share/mosquitto/accesscontrollist
+# Then set in the app configuration:  customize: { active: true, folder: mosquitto }  and restart the app.
+# Steps and tests: docs/camper-solar.md, "MQTT access control".
+#
+# WARNING: once an ACL file is active, EVERY MQTT user that is not listed here gets no access at all.
+# List every client you have (Home Assistant itself, the app, the generator node, Zigbee2MQTT, Tasmota, ...) before you restart.
+
+# Required by Home Assistant (official app docs): unrestricted.
+user addons
+topic readwrite #
+
+user homeassistant
+topic readwrite #
+
+# Existing user of the generator POC node (and of the camper node until it has its own user). Unchanged: full access.
+# Tighten later, for example: topic readwrite unode-gen-poc/#  and  topic readwrite homeassistant/+/unode-gen-poc/+/config
+user unode
+topic readwrite #
+
+# Camper node: its own topics, its own discovery messages, and HA's "birth" message (so it republishes discovery after
+# an HA restart). Nothing else: a copy of this node's firmware cannot read or write other devices' topics.
+user unode_camper
+topic readwrite unode/camper_01/#
+topic write homeassistant/+/unode-camper-01/+/config
+topic read homeassistant/status
+
+# Add every other existing MQTT user below, for example:
+# user zigbee2mqtt
+# topic readwrite zigbee2mqtt/#
+# topic write homeassistant/#
+# topic read homeassistant/status
