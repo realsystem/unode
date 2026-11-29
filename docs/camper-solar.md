@@ -106,6 +106,12 @@ hotspot and on Starlink Wi-Fi:
 - **Interface:** ESPHome `web_server` (HTTP REST `GET /sensor/<id>` and a live event stream), entity ids frozen
   like the HA names. The app is a client of that; a plain browser page works from day one. Whether the ESPHome
   native API is a better fit for the app is open (see Open items).
+- **`/status` for the phone app (VERIFIED 2026-11-28, flashed):** `GET http://<node>/status` returns
+  `{"device":"unode-camper-01","status":"online","uptime":<seconds>}` (HTTP 200, `application/json`) with **no password**, because the
+  UNODE Monitor app sends none. It comes from the local ESPHome component `esphome/components/unode_status` (ESP32 only, registered
+  without the web_server auth on purpose; it exposes only name, online and uptime). Everything else on the web server still answers
+  401 without the password, and `POST /status` is 404. The node advertises `_http._tcp` on port 80 as `unode-camper-01`, which is what
+  the app's mDNS browse sees. Answer time from the PC: about 100-200 ms.
 - **Hotspot and Starlink at once:** ESPHome starts the hotspot only as a fallback when the Wi-Fi client cannot
   connect (UNVERIFIED for 2026.11; to confirm). Planned behavior: join Starlink if it is in range, otherwise
   start the hotspot after a timeout. A switch to force the hotspot is a later option.
