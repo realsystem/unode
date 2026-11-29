@@ -98,3 +98,71 @@ inline const char *charge_state(uint8_t s) {
 }
 
 }  // namespace camper
+
+// ---------------------------------------------------------------------------------------------------------
+// Phone-hotspot probe (design: docs/camper-solar.md, "Phone hotspot probe"). With the node's Wi-Fi list replaced by
+// the phone's hotspot and a deliberately wrong password, this collects what the Wi-Fi driver reports about it:
+// association (channel, security, BSSID) and each disconnect (reason, signal). Nothing is stored in the repo.
+#if defined(USE_ESP32)
+#include "esp_event.h"
+#include "esp_wifi.h"
+
+namespace camper {
+namespace phone {
+
+static volatile uint8_t assoc = 0;        // 1 once the hotspot accepted the association
+static volatile uint8_t channel = 0;
+static volatile uint8_t authmode = 0;     // wifi_auth_mode_t
+static volatile uint8_t bssid[6] = {0, 0, 0, 0, 0, 0};
+static volatile int rssi = 0;             // last signal seen in a disconnect event
+static volatile uint8_t attempts = 0;     // disconnect events
+static volatile uint8_t hs_fail = 0;      // handshake / auth failures (what a wrong password looks like)
+static volatile uint8_t noap = 0;         // "AP not found"
+static volatile uint8_t other = 0;
+static volatile uint8_t last_reason = 0;
+static bool registered = false;
+
+static void handler(void *, esp_event_base_t base, int32_t id, void *data) {
+  if (base != WIFI_EVENT) return;
+  if (id == WIFI_EVENT_STA_CONNECTED) {
+    wifi_event_sta_connected_t *e = (wifi_event_sta_connected_t *) data;
+    if (e->ssid_len == 4 && memcmp(e->ssid, "stan", 4) == 0) {
+      assoc = 1; channel = e->channel; authmode = e->authmode;
+      for (int i = 0; i < 6; i++) bssid[i] = e->bssid[i];
+    }
+  } else if (id == WIFI_EVENT_STA_DISCONNECTED) {
+    wifi_event_sta_disconnected_t *e = (wifi_event_sta_disconnected_t *) data;
+    attempts = attempts < 250 ? attempts + 1 : attempts;
+    last_reason = e->reason;
+    if (e->rssi != 0) rssi = e->rssi;
+    if (e->reason == WIFI_REASON_NO_AP_FOUND) noap++;
+    else if (e->reason == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT || e->reason == WIFI_REASON_HANDSHAKE_TIMEOUT ||
+             e->reason == WIFI_REASON_AUTH_FAIL || e->reason == WIFI_REASON_AUTH_EXPIRE ||
+             e->reason == WIFI_REASON_CONNECTION_FAIL)
+      hs_fail++;
+    else other++;
+  }
+}
+
+inline void begin() {
+  if (registered) return;
+  registered = true;
+  esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, &handler, nullptr);
+}
+
+inline const char *auth_name(uint8_t a) {
+  switch (a) {
+    case WIFI_AUTH_OPEN: return "open";
+    case WIFI_AUTH_WEP: return "WEP";
+    case WIFI_AUTH_WPA_PSK: return "WPA-PSK";
+    case WIFI_AUTH_WPA2_PSK: return "WPA2-PSK";
+    case WIFI_AUTH_WPA_WPA2_PSK: return "WPA/WPA2-PSK";
+    case WIFI_AUTH_WPA3_PSK: return "WPA3-PSK";
+    case WIFI_AUTH_WPA2_WPA3_PSK: return "WPA2/WPA3-PSK";
+    default: return "other";
+  }
+}
+
+}  // namespace phone
+}  // namespace camper
+#endif
