@@ -361,18 +361,9 @@ text_sensor:
   - platform: template
     id: charge_state
     name: "Camper charging state"
-  # Which Wi-Fi the phone is talking through: a joined network, or the node's own hotspot.
-  - platform: template
-    name: "Wi-Fi network"
-    entity_category: diagnostic
-    update_interval: 10s
-    lambda: |-
-      if (wifi::global_wifi_component->is_connected())
-        return std::string("Joined: ") + id(wifi_ssid_ts).state;
-      return std::string("Own hotspot: UNODE-Camper (no network joined)");
+  # Which Wi-Fi the node is on (the SSID) and its address.
   - platform: wifi_info
     ssid:
-      id: wifi_ssid_ts
       name: "Wi-Fi SSID"
       entity_category: diagnostic
     ip_address:

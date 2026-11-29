@@ -1,4 +1,4 @@
-# UNODE camper node (iteration 2): standalone solar charger monitor, plan
+﻿# UNODE camper node (iteration 2): standalone solar charger monitor, plan
 
 A node that lives inside a small truck camper, reads the Renogy Rover 40 charge controller over its Bluetooth
 module, and shows the data on the owner's phone **without a Raspberry Pi and without Home Assistant (HA)**.
@@ -78,7 +78,7 @@ tested there with a Rover on a BT module, ESPHome BLE client):
 | Battery state of charge | 3 | 1 % |
 | Battery voltage | 5 | 0.1 V |
 | Battery (charge) current | 7 | 0.01 A |
-| Controller / battery temperature | 9 / 10 | 1 °C, bit 7 = negative |
+| Controller / battery temperature | 9 / 10 | 1 Â°C, bit 7 = negative |
 | Load voltage / current / power | 11 / 13 / 15 | 0.1 V / 0.01 A / 1 W |
 | PV voltage / current / power | 17 / 19 / 21 | 0.1 V / 0.01 A / 1 W |
 | Max charge / discharge power today | 33 / 35 | 1 W |
@@ -133,7 +133,7 @@ Same transport as the generator node (Mosquitto add-on on the HA Pi, MQTT discov
   "Camper PV power" (and PV voltage/current), "Camper load power" (and voltage/current), "Camper charging state",
   "Camper generation today", "Camper consumption today", "Camper charge Ah today", "Camper generation total",
   "Camper battery temperature", "Camper controller temperature", "Camper load output", "Rover link", "Node status";
-  diagnostics: WiFi signal, Uptime, Wi-Fi network, Wi-Fi SSID, IP address.
+  diagnostics: WiFi signal, Uptime, Wi-Fi SSID, IP address.
 - A "Camper test data" switch (made-up Rover values through the same parser) was used for the first broker tests and
   then **removed** (2026-11-28) now that the real Rover is read.
 
