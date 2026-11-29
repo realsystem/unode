@@ -21,6 +21,18 @@ data class CamperStats(
     val wifiDbm: Double?,
 )
 
+/** Live values of the solar controller (`/camper.json` -> `live`). A value the node does not know is null. */
+data class CamperLive(
+    val roverLink: Boolean,
+    val batteryV: Double?, val batteryA: Double?, val socPct: Double?,
+    val batteryTempC: Double?, val controllerTempC: Double?,
+    val pvV: Double?, val pvA: Double?, val pvW: Double?,
+    val loadV: Double?, val loadA: Double?, val loadW: Double?,
+    val generationTodayWh: Double?, val consumptionTodayWh: Double?, val chargeTodayAh: Double?,
+    val generationTotalKwh: Double?,
+    val chargeState: String?, val loadOutput: String?,
+)
+
 /** Body of `GET /camper.json`. */
 data class CamperData(
     val tempC: Double?,
@@ -29,6 +41,7 @@ data class CamperData(
     val photo: String?,
     val photoBusy: Boolean,
     val stats: CamperStats?,
+    val live: CamperLive? = null,
 )
 
 /** One call to the camper endpoints: either data or a short reason for the user. */

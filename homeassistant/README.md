@@ -49,3 +49,11 @@ web login, advanced: authentication `digest`, verify SSL off. The same steps can
 (`/api/config/config_entries/flow`, handler `generic`); that is how the owner's HA was set up. Press "Take photo" (button
 above) and the camera shows the new picture on its next refresh. The entry stores the node login in the owner's HA only, not
 in this repo. If `.local` does not resolve on a HA, use the node's IP address instead.
+
+## Camper dashboard
+
+`dashboards/camper.json` is the Lovelace config of the owner's "Camper" dashboard (URL `/camper-unode`): battery, solar and load
+gauges, Rover values, today/total energy, 24 h history, cabin temperature and humidity, the last photo with Take photo and Save
+stats now buttons, and the node's Wi-Fi/IP. It uses the entity ids above. To reuse it on another HA: Settings, Dashboards, Add
+dashboard (the URL needs a hyphen), open it, three dots, Raw configuration editor, paste the file (JSON is valid YAML). A dashboard
+can also be created and filled with the websocket calls `lovelace/dashboards/create` and `lovelace/config/save`.

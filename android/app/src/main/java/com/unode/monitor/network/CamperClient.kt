@@ -3,6 +3,7 @@ package com.unode.monitor.network
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import com.unode.monitor.model.CamperData
+import com.unode.monitor.model.CamperLive
 import com.unode.monitor.model.CamperResult
 import com.unode.monitor.model.CamperStats
 import com.unode.monitor.model.Endpoint
@@ -132,7 +133,21 @@ object CamperParser {
                 wifiDbm = s.num("wifi_dbm"),
             )
         }
+        val live = j.optJSONObject("live")?.let { l ->
+            CamperLive(
+                roverLink = l.optBoolean("rover_link", false),
+                batteryV = l.num("battery_v"), batteryA = l.num("battery_a"), socPct = l.num("soc_pct"),
+                batteryTempC = l.num("battery_temp_c"), controllerTempC = l.num("controller_temp_c"),
+                pvV = l.num("pv_v"), pvA = l.num("pv_a"), pvW = l.num("pv_w"),
+                loadV = l.num("load_v"), loadA = l.num("load_a"), loadW = l.num("load_w"),
+                generationTodayWh = l.num("generation_today_wh"), consumptionTodayWh = l.num("consumption_today_wh"),
+                chargeTodayAh = l.num("charge_today_ah"), generationTotalKwh = l.num("generation_total_kwh"),
+                chargeState = l.optString("charge_state", "").ifBlank { null },
+                loadOutput = l.optString("load_output", "").ifBlank { null },
+            )
+        }
         return CamperData(
+            live = live,
             tempC = j.num("temp_c"),
             humidityPct = j.num("humidity_pct"),
             photo = if (j.isNull("photo")) null else j.optString("photo", "").ifBlank { null },

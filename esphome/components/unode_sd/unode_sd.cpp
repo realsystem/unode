@@ -255,6 +255,8 @@ std::string UnodeSd::camper_json_() {
   o += "\"photo\":" + (photo == "none" ? std::string("null") : "\"" + photo + "\"") + ",";
   o += std::string("\"photo_busy\":") + (this->pending_ ? "true" : "false") + ",";
   o += "\"sd\":\"" + std::string(this->mounted_ ? "ok" : "no card") + "\",";
+  if (this->live_)
+    o += "\"live\":" + this->live_() + ",";
   std::string row;
   if (this->last_stats_row_(row)) {
     auto c = split_csv(row);
@@ -283,6 +285,7 @@ button{font-size:1em;padding:10px 16px;border-radius:8px;border:0;background:#25
 button:disabled{opacity:.5}img{max-width:100%;border-radius:8px;margin-top:8px}.big{font-size:1.6em}
 td{padding:2px 12px 2px 0}</style></head><body><h1>UNODE Camper</h1>
 <div class="card"><div class="big" id="env">...</div></div>
+<div class="card"><b>Solar controller</b><table id="l"></table></div>
 <div class="card"><button id="b">Take photo</button> <span id="m"></span><br>
 <img id="p" alt=""></div>
 <div class="card"><b>Last daily stats</b><table id="s"></table></div>
@@ -292,7 +295,17 @@ var last=null;
 function v(x,u){return x===null||x===undefined?'?':x+u}
 async function load(){
  try{var j=await (await fetch('/camper.json')).json();
- document.getElementById('env').textContent=v(j.temp_c,' ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°C')+'   '+v(j.humidity_pct,' %');
+ document.getElementById('env').textContent=v(j.temp_c,' \u00b0C')+'   '+v(j.humidity_pct,' %');
+ var L=j.live,lt='';
+ if(!L||!L.rover_link)lt='<tr><td>Not connected to the solar controller</td></tr>';
+ else lt='<tr><td>Battery</td><td>'+v(L.battery_v,' V')+', '+v(L.battery_a,' A')+' ('+v(L.soc_pct,' %')+')</td></tr>'+
+ '<tr><td>Solar panel</td><td>'+v(L.pv_w,' W')+' ('+v(L.pv_v,' V')+', '+v(L.pv_a,' A')+')</td></tr>'+
+ '<tr><td>Load</td><td>'+v(L.load_w,' W')+' ('+v(L.load_v,' V')+', '+v(L.load_a,' A')+'), '+L.load_output+'</td></tr>'+
+ '<tr><td>Charging</td><td>'+L.charge_state+'</td></tr>'+
+ '<tr><td>Today</td><td>'+v(L.generation_today_wh,' Wh in')+', '+v(L.consumption_today_wh,' Wh out')+', '+v(L.charge_today_ah,' Ah')+'</td></tr>'+
+ '<tr><td>Total generation</td><td>'+v(L.generation_total_kwh,' kWh')+'</td></tr>'+
+ '<tr><td>Temperature</td><td>battery '+v(L.battery_temp_c,' °C')+', controller '+v(L.controller_temp_c,' °C')+'</td></tr>';
+ document.getElementById('l').innerHTML=lt;
  var b=document.getElementById('b');b.disabled=j.photo_busy;
  document.getElementById('m').textContent=j.photo_busy?'taking photo...':(j.photo||'no photo yet');
  if(j.photo&&j.photo!==last){last=j.photo;document.getElementById('p').src='/sd/latest.jpg?'+j.photo}
@@ -301,7 +314,7 @@ async function load(){
  '<tr><td>Generation</td><td>'+v(s.generation_wh,' Wh')+'</td></tr>'+
  '<tr><td>Consumption</td><td>'+v(s.consumption_wh,' Wh')+'</td></tr>'+
  '<tr><td>Charge</td><td>'+v(s.charge_ah,' Ah')+'</td></tr>'+
- '<tr><td>Cabin</td><td>'+v(s.cabin_c,' ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°C')+', '+v(s.cabin_humidity_pct,' %')+'</td></tr>'}
+ '<tr><td>Cabin</td><td>'+v(s.cabin_c,' \u00b0C')+', '+v(s.cabin_humidity_pct,' %')+'</td></tr>'}
  else t='<tr><td>no stats yet</td></tr>';
  document.getElementById('s').innerHTML=t}catch(e){}
 }

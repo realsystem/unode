@@ -4,6 +4,7 @@
 #ifdef USE_ESP32
 #include <cmath>
 #include <cstdio>
+#include <functional>
 #include <string>
 #include "esphome/core/component.h"
 #include "esphome/components/web_server_base/web_server_base.h"
@@ -24,6 +25,12 @@ inline std::string num(float v, int decimals = 1) {
   return b;
 }
 
+/// Number as JSON: `null` when the value is not known (NaN).
+inline std::string jnum(float v, int decimals = 1) {
+  std::string s = num(v, decimals);
+  return s.empty() ? "null" : s;
+}
+
 /// microSD (SDMMC 1-bit) + camera snapshot to a file + read-only file download (with the web_server password).
 class UnodeSd : public Component, public AsyncWebHandler, public camera::CameraListener {
  public:
@@ -32,6 +39,8 @@ class UnodeSd : public Component, public AsyncWebHandler, public camera::CameraL
   void set_humidity(sensor::Sensor *s) { this->humidity_ = s; }
   /// Output that lights the flash LED (GPIO4) while a photo is taken.
   void set_flash(output::BinaryOutput *o) { this->flash_ = o; }
+  /// Returns the JSON object with the live Rover values for /camper.json ("live").
+  void set_live(std::function<std::string()> f) { this->live_ = std::move(f); }
   void setup() override;
   void dump_config() override;
   /// After web_server (WIFI - 1) has created the HTTP server.
@@ -67,6 +76,7 @@ class UnodeSd : public Component, public AsyncWebHandler, public camera::CameraL
     }
   }
   output::BinaryOutput *flash_{nullptr};
+  std::function<std::string()> live_;
   sensor::Sensor *temperature_{nullptr};
   sensor::Sensor *humidity_{nullptr};
 

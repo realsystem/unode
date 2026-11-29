@@ -57,6 +57,24 @@ class CamperTest {
     }
 
     @Test
+    fun `parses the live rover values`() {
+        val d = CamperParser.parse(
+            """{"temp_c":20,"humidity_pct":40,"photo":null,"photo_busy":false,"live":{"rover_link":true,"battery_v":13.12,
+               "battery_a":5.2,"soc_pct":92,"battery_temp_c":18,"controller_temp_c":25,"pv_v":18.4,"pv_a":3.4,"pv_w":62,
+               "load_v":13.1,"load_a":1.0,"load_w":13,"generation_today_wh":520,"consumption_today_wh":310,
+               "charge_today_ah":18,"generation_total_kwh":123.4,"charge_state":"mppt","load_output":"on"}}""",
+        )!!
+        val l = d.live!!
+        assertTrue(l.roverLink)
+        assertEquals(13.12, l.batteryV!!, 0.001)
+        assertEquals(62.0, l.pvW!!, 0.001)
+        assertEquals("mppt", l.chargeState)
+        val off = CamperParser.parse("""{"temp_c":1,"photo_busy":false,"live":{"rover_link":false,"battery_v":null,"charge_state":"unknown"}}""")!!
+        assertTrue(!off.live!!.roverLink)
+        assertNull(off.live!!.batteryV)
+    }
+
+    @Test
     fun `parses a json without photo or stats, rejects other json`() {
         val d = CamperParser.parse("""{"temp_c":null,"humidity_pct":null,"photo":null,"photo_busy":true,"sd":"ok"}""")!!
         assertNull(d.tempC)

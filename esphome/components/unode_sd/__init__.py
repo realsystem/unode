@@ -23,6 +23,7 @@ CONFIG_SCHEMA = cv.Schema(
         cv.Required(CONF_CAMERA_ID): cv.use_id(esp32_camera.ESP32Camera),
         cv.Optional("temperature_id"): cv.use_id(sensor.Sensor),   # shown on /camper and /camper.json
         cv.Optional("humidity_id"): cv.use_id(sensor.Sensor),
+        cv.Optional("live"): cv.returning_lambda,   # JSON object text for /camper.json "live" (the Rover values)
         cv.Optional("flash_id"): cv.use_id(output.BinaryOutput),   # flash LED, on while a photo is taken
     }
 ).extend(cv.COMPONENT_SCHEMA)
@@ -37,6 +38,9 @@ async def to_code(config):
     cg.add(var.set_camera(cam))
     if "temperature_id" in config:
         cg.add(var.set_temperature(await cg.get_variable(config["temperature_id"])))
+    if "live" in config:
+        lam = await cg.process_lambda(config["live"], [], return_type=cg.std_string)
+        cg.add(var.set_live(lam))
     if "flash_id" in config:
         cg.add(var.set_flash(await cg.get_variable(config["flash_id"])))
     if "humidity_id" in config:

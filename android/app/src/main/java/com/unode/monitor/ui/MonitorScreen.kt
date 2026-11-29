@@ -187,6 +187,25 @@ private fun CamperCard(camper: CamperUiState, onTakePhoto: () -> Unit) {
                 return@Column
             }
             val d = camper.data
+            Text("Solar controller (live)", fontWeight = FontWeight.SemiBold)
+            val l = d?.live
+            if (l == null || !l.roverLink) {
+                Text(
+                    "Not connected to the solar controller",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                InfoRow("Battery", "${formatNumber(l.batteryV, " V", 2)}, ${formatNumber(l.batteryA, " A", 1)} (${formatNumber(l.socPct, " %", 0)})")
+                InfoRow("Solar panel", "${formatNumber(l.pvW, " W", 0)} (${formatNumber(l.pvV, " V", 1)}, ${formatNumber(l.pvA, " A", 1)})")
+                InfoRow("Load", "${formatNumber(l.loadW, " W", 0)} (${formatNumber(l.loadV, " V", 1)}, ${formatNumber(l.loadA, " A", 1)}), ${l.loadOutput ?: "-"}")
+                InfoRow("Charging", l.chargeState ?: "-")
+                InfoRow("Today", "${formatNumber(l.generationTodayWh, " Wh in", 0)}, ${formatNumber(l.consumptionTodayWh, " Wh out", 0)}, ${formatNumber(l.chargeTodayAh, " Ah", 0)}")
+                InfoRow("Total generation", formatNumber(l.generationTotalKwh, " kWh", 1))
+                InfoRow("Temperature", "battery ${formatNumber(l.batteryTempC, " °C", 0)}, controller ${formatNumber(l.controllerTempC, " °C", 0)}")
+            }
+            HorizontalDivider()
+            Text("Cabin", fontWeight = FontWeight.SemiBold)
             InfoRow("Temperature", formatTemperature(d?.tempC))
             InfoRow("Humidity", d?.humidityPct?.let { "${it.toInt()} %" } ?: "-")
             Button(onClick = onTakePhoto, enabled = !camper.takingPhoto, modifier = Modifier.fillMaxWidth()) {
@@ -232,11 +251,28 @@ private fun CamperCard(camper: CamperUiState, onTakePhoto: () -> Unit) {
 private fun LoginCard(hasLogin: Boolean, onSave: (String, String) -> Unit) {
     var user by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    if (hasLogin && !editing) {
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column {
+                    Text("Node login", fontWeight = FontWeight.SemiBold)
+                    Text("Logged in", color = StatusGreen, style = MaterialTheme.typography.bodyMedium)
+                }
+                OutlinedButton(onClick = { editing = true }) { Text("Change") }
+            }
+        }
+        return
+    }
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Node login", fontWeight = FontWeight.SemiBold)
             Text(
-                if (hasLogin) "A login is saved. Type new values to change it."
+                if (hasLogin) "Type the new user and password."
                 else "The photo and the stats are password protected. Use the same user and password as the UNODE webpage.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -258,10 +294,11 @@ private fun LoginCard(hasLogin: Boolean, onSave: (String, String) -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
             Button(
-                onClick = { onSave(user, password); password = "" },
+                onClick = { onSave(user, password); password = ""; editing = false },
                 enabled = user.isNotBlank() && password.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Save login") }
+            if (hasLogin) OutlinedButton(onClick = { editing = false; password = "" }, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
         }
     }
 }

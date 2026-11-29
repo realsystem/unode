@@ -46,6 +46,20 @@ unode_sd:
   temperature_id: cabin_t
   humidity_id: cabin_h
   flash_id: flash_led
+  # Live Rover values for /camper.json (the phone app and the /camper page). Null = unknown / Rover not answering.
+  live: !lambda |-
+    using unode_sd::jnum;
+    const bool link = id(have_data) && (millis() - id(last_ok_ms)) < 3UL * ${poll_s} * 1000UL;
+    std::string s = std::string("{\"rover_link\":") + (link ? "true" : "false") + ",";
+    s += "\"battery_v\":" + jnum(id(batt_v).state, 2) + ",\"battery_a\":" + jnum(id(batt_a).state, 2) + ",";
+    s += "\"soc_pct\":" + jnum(id(soc).state, 0) + ",\"battery_temp_c\":" + jnum(id(batt_t).state, 0) + ",";
+    s += "\"controller_temp_c\":" + jnum(id(ctrl_t).state, 0) + ",";
+    s += "\"pv_v\":" + jnum(id(pv_v).state, 1) + ",\"pv_a\":" + jnum(id(pv_a).state, 2) + ",\"pv_w\":" + jnum(id(pv_w).state, 0) + ",";
+    s += "\"load_v\":" + jnum(id(load_v).state, 2) + ",\"load_a\":" + jnum(id(load_a).state, 2) + ",\"load_w\":" + jnum(id(load_w).state, 0) + ",";
+    s += "\"generation_today_wh\":" + jnum(id(gen_today).state, 0) + ",\"consumption_today_wh\":" + jnum(id(cons_today).state, 0) + ",";
+    s += "\"charge_today_ah\":" + jnum(id(ah_in_today).state, 0) + ",\"generation_total_kwh\":" + jnum(id(gen_total).state, 1) + ",";
+    s += "\"charge_state\":\"" + id(charge_state).state + "\",\"load_output\":\"" + id(load_on).state + "\"}";
+    return s;
 
 # PSRAM holds the camera frame buffer (AI-Thinker ESP32-CAM has 4 MB; GPIO16 is its chip select).
 psram:
