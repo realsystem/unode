@@ -47,6 +47,14 @@ blueprint:
       default: "{{ trigger.to_state.name }} is {{ trigger.to_state.state }}"
       selector:
         text:
+    push_data:
+      name: Extra notification data (object)
+      description: >-
+        Extra `data` for the notify service. For the HA phone app use {"ttl": 0, "priority": "high"}: without
+        them Android may delay or drop the push. Leave {} for other notify services.
+      default: {}
+      selector:
+        object:
 
 mode: single
 
@@ -67,3 +75,4 @@ actions:
     data:
       title: !input title
       message: !input message
+      data: !input push_data

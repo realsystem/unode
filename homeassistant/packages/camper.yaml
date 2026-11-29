@@ -8,7 +8,7 @@
 # The camper is often away from home Wi-Fi, so "node offline" is deliberately NOT an alert here.
 
 input_number:
-  camper_low_battery_v:
+  camper_low_battery_voltage:
     name: Camper low battery voltage
     min: 10
     max: 14
@@ -29,13 +29,13 @@ automation:
       path: unode/sensor_low.yaml
       input:
         sensor: sensor.unode_camper_camper_battery_voltage
-        threshold: input_number.camper_low_battery_v
+        threshold: input_number.camper_low_battery_voltage
         minutes: 10
         enabled: input_boolean.camper_alerts_on
         title: Camper battery low
         message: >-
           Camper battery is {{ states('sensor.unode_camper_camper_battery_voltage') }} V
-          (alert below {{ states('input_number.camper_low_battery_v') }} V).
+          (alert below {{ states('input_number.camper_low_battery_voltage') }} V).
 
   # Rover link OFF = the node is online but gets no answer from the Renogy controller. When the node itself is offline
   # the entity is `unavailable`, not OFF, so this alert does not fire while the camper is away from home Wi-Fi.
