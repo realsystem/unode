@@ -13,7 +13,7 @@ class EndpointTest {
 
     @Test
     fun `ipv4 with port and surrounding noise`() {
-        assertEquals(Endpoint("10.177.215.56", 8080), Endpoint.parse("  http://10.177.215.56:8080/ "))
+        assertEquals(Endpoint("192.168.43.30", 8080), Endpoint.parse("  http://192.168.43.30:8080/ "))
     }
 
     @Test
