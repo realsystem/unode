@@ -155,23 +155,19 @@ Same transport as the generator node (Mosquitto add-on on the HA Pi, MQTT discov
 | HA shows the entities under one device "UNODE Camper" with correct units | UNVERIFIED until checked in HA |
 | HA handling of `nan`; the two alerts firing | UNVERIFIED until checked in HA |
 | Broker marks the node offline after power is pulled (last will) | UNVERIFIED |
-## Other Wi-Fi networks and the "use phone hotspot" switch
+## Wi-Fi sequence: phone hotspot, then Starlink, then home
 
-- The node knows three networks, by priority: home (10), the camper's Starlink (5), the phone hotspot (1). Names and
-  passwords are in the private `.env` file. With several in range it takes the highest priority, then the stronger signal.
-  Whether this order is what ESPHome 2026.11 does with several visible networks is UNVERIFIED.
-- HA switch **"Camper use phone hotspot"** (MQTT discovery, from the node): the node restarts with only the phone hotspot
-  in its Wi-Fi list, stays on it 120 s after it connected, then restarts on the normal list. Result in the text sensor
-  **"Camper phone hotspot test"** (connected after N s, IP, channel, security, signal; or why not) and an HA notification.
-  Offline for HA about 3-4 minutes meanwhile. One boot only: a power cycle also returns to the normal list.
-- A first run with a deliberately wrong password and no hotspot reachable ended `did not connect: no attempt in 120 s`
-  (VERIFIED from the broker; the cause was not established).
-- **Real run (2026-11-28, VERIFIED from the broker, ESP32-CAM near the phone):** connected to the phone hotspot after 12 s,
-  channel 4, WPA2/WPA3-PSK, -67 dBm, got an address on the phone's network, stayed 120 s, went back to the normal list on its own;
-  HA showed the node offline for about 3 min 10 s and the result afterwards. Not yet checked: opening the node's page from the phone
-  while it was on the hotspot, and the Rover reading during that time.
-- Why this exists: it tests, from HA and without driving away, that the node can join a different network and be
-  reached there, and what the driver sees of that network.
+- Decided 2026-11-28 (owner): the node tries the **phone hotspot first, then the camper's Starlink, then the home Wi-Fi**
+  (priorities 10, 5, 1 in `esphome/unode-camper-poc.yaml`; names and passwords in the private `.env`). A network that is not in
+  range is skipped. If none can be joined, the node starts its own hotspot `UNODE-Camper` (UNVERIFIED), and never reboots for it.
+- Consequence: with the phone hotspot on, the node prefers it even when the home Wi-Fi is in range, and so cannot reach
+  the home broker (MQTT to HA pauses). Turn the phone hotspot off and the node returns to Starlink or home after it reconnects.
+  Whether it switches by itself while it is still connected to a lower-priority network is UNVERIFIED: ESPHome normally
+  chooses a network only when it (re)connects.
+- Tested before this decision with a temporary HA switch (removed): the node joined the phone hotspot in 12 s (channel 4,
+  WPA2/WPA3-PSK, -67 dBm), got an address on the phone's network, and returned to the normal list after 120 s
+  (VERIFIED from the broker, 2026-11-28). Not checked: opening the node's page from the phone, Rover reading on the hotspot.
+- A first run of that test with a wrong password and the hotspot not reachable ended `did not connect` (cause not established).
 
 ## Secrets and building
 

@@ -18,9 +18,6 @@ substitutions:
   name: unode-camper-01
   friendly_name: UNODE Camper
   poll_s: "10"          # seconds between Rover reads (the community project uses 30)
-  phone_ssid: !env_var phone_ap_ssid          # phone hotspot used by the "use phone hotspot" test switch
-  phone_password: !env_var phone_ap_password
-  alt_hold_s: "120"     # seconds to stay on the phone hotspot after it connected, then go back to the normal list
   scan_all: "false"    # "true": log every named Bluetooth device nearby (to find the BT-1's address)
 
 esphome:
@@ -28,24 +25,6 @@ esphome:
   friendly_name: ${friendly_name}
   includes:
     - unode_camper_rover.h
-  on_boot:
-    # After the saved values are loaded (600) and before Wi-Fi starts (250): if the HA switch asked for the phone
-    # hotspot, replace the Wi-Fi list with the phone hotspot only, for this one boot (a power cycle also returns to normal).
-    priority: 550
-    then:
-      - lambda: |-
-          if (id(phone_test) > 0) {
-            id(phone_test) = 0;                       // one boot only: a power cycle returns to normal
-            global_preferences->sync();
-            id(in_test) = true;
-            wifi::WiFiAP ap;
-            ap.set_ssid("${phone_ssid}");
-            ap.set_password("${phone_password}");
-            wifi::global_wifi_component->clear_sta();
-            wifi::global_wifi_component->add_sta(ap);
-            camper::phone::begin("${phone_ssid}");
-            ESP_LOGW("phone", "phone-hotspot boot: Wi-Fi list = '%s' only", "${phone_ssid}");
-          }
 
 esp32:
   board: esp32cam
@@ -60,16 +39,17 @@ ota:
     password: !env_var ota_password
 
 wifi:
-  # Preference by priority (higher first), then signal: home, then the camper's Starlink, then the phone hotspot.
+  # Sequence when the node (re)connects: phone hotspot first, then the camper's Starlink, then home.
+  # Higher priority is tried first; a network that is not in range is skipped.
   networks:
-    - ssid: !env_var wifi_ssid
-      password: !env_var wifi_password
+    - ssid: !env_var phone_ap_ssid
+      password: !env_var phone_ap_password
       priority: 10
     - ssid: !env_var starlink_ca_ssid
       password: !env_var starlink_ca_password
       priority: 5
-    - ssid: !env_var phone_ap_ssid
-      password: !env_var phone_ap_password
+    - ssid: !env_var wifi_ssid
+      password: !env_var wifi_password
       priority: 1
   # Standalone node: never reboot because a network is missing (default is a reboot after 15 min).
   reboot_timeout: 0s
@@ -142,105 +122,6 @@ globals:
   - id: have_data
     type: bool
     initial_value: "false"
-  # --- phone hotspot probe ---
-  - id: phone_test          # 1 = next boot runs the probe (kept in flash, cleared at that boot)
-    type: uint8_t
-    restore_value: true
-    initial_value: "0"
-  - id: in_test             # this boot is the probe
-    type: bool
-    initial_value: "false"
-  - id: test_secs
-    type: uint16_t
-    initial_value: "0"
-  # result of the last probe, kept in flash
-  - id: pt_valid
-    type: uint8_t
-    restore_value: true
-    initial_value: "0"
-  - id: pt_assoc
-    type: uint8_t
-    restore_value: true
-    initial_value: "0"
-  - id: pt_ch
-    type: uint8_t
-    restore_value: true
-    initial_value: "0"
-  - id: pt_auth
-    type: uint8_t
-    restore_value: true
-    initial_value: "0"
-  - id: pt_rssi
-    type: int
-    restore_value: true
-    initial_value: "0"
-  - id: pt_att
-    type: uint8_t
-    restore_value: true
-    initial_value: "0"
-  - id: pt_hs
-    type: uint8_t
-    restore_value: true
-    initial_value: "0"
-  - id: pt_noap
-    type: uint8_t
-    restore_value: true
-    initial_value: "0"
-  - id: pt_other
-    type: uint8_t
-    restore_value: true
-    initial_value: "0"
-  - id: pt_reason
-    type: uint8_t
-    restore_value: true
-    initial_value: "0"
-  - id: pt_secs
-    type: uint16_t
-    restore_value: true
-    initial_value: "0"
-  - id: pt_sc_err
-    type: int
-    restore_value: true
-    initial_value: "-1"
-  - id: pt_sc_total
-    type: uint8_t
-    restore_value: true
-    initial_value: "0"
-  - id: pt_sc_found
-    type: uint8_t
-    restore_value: true
-    initial_value: "0"
-  - id: pt_sc_rssi
-    type: int
-    restore_value: true
-    initial_value: "0"
-  - id: pt_sc_ch
-    type: uint8_t
-    restore_value: true
-    initial_value: "0"
-  - id: pt_sc_auth
-    type: uint8_t
-    restore_value: true
-    initial_value: "0"
-  - id: conn_at             # second of the probe when the phone hotspot connected (0 = not yet)
-    type: uint16_t
-    initial_value: "0"
-  - id: pt_conn
-    type: uint8_t
-    restore_value: true
-    initial_value: "0"
-  - id: pt_conn_at
-    type: uint16_t
-    restore_value: true
-    initial_value: "0"
-  - id: pt_ip
-    type: uint32_t
-    restore_value: true
-    initial_value: "0"
-  - id: pt_bssid_tail       # last 3 bytes of the hotspot's address (enough to recognise it, not the whole address)
-    type: uint32_t
-    restore_value: true
-    initial_value: "0"
 
 output:
   - platform: gpio
@@ -296,57 +177,6 @@ script:
           ESP_LOGW("rover", "no answer for 3 polls: values cleared");
 
 interval:
-  # Phone hotspot test: stay on the phone hotspot for ${alt_hold_s} s after it connected (or give up after 4 failed
-  # attempts / 180 s), save what was seen, then reboot back to the normal Wi-Fi list.
-  - interval: 1s
-    then:
-      - lambda: |-
-          if (!id(in_test)) return;
-          id(test_secs) += 1;
-          if (id(conn_at) == 0 && wifi::global_wifi_component->is_connected()) id(conn_at) = id(test_secs);
-          if (id(conn_at) == 0 && (id(test_secs) == 15 || id(test_secs) == 45 || id(test_secs) == 75) && !camper::phone::scan_found)
-            camper::phone::scan_once("${phone_ssid}");
-          // done: held ${alt_hold_s} s on the hotspot, or 4 failed attempts (30 s+), or 180 s at most
-          const bool enough = (id(conn_at) > 0 && id(test_secs) >= id(conn_at) + ${alt_hold_s}) ||
-                              (id(conn_at) == 0 && camper::phone::attempts >= 4 && id(test_secs) >= 30) ||
-                              id(test_secs) >= 180;
-          if (!enough) return;
-          id(pt_valid) = 1;
-          id(pt_conn) = wifi::global_wifi_component->is_connected() ? 1 : 0;
-          id(pt_conn_at) = id(conn_at);
-          id(pt_ip) = 0;
-          if (id(pt_conn)) {
-            wifi_ap_record_t rec;
-            if (esp_wifi_sta_get_ap_info(&rec) == ESP_OK) {
-              camper::phone::assoc = 1; camper::phone::channel = rec.primary; camper::phone::authmode = rec.authmode;
-              camper::phone::rssi = rec.rssi;
-            }
-            unsigned a = 0, b = 0, c = 0, d = 0;
-            char ips[64] = {0};
-            wifi::global_wifi_component->wifi_sta_ip_addresses()[0].str_to(ips);
-            if (sscanf(ips, "%u.%u.%u.%u", &a, &b, &c, &d) == 4) id(pt_ip) = (a << 24) | (b << 16) | (c << 8) | d;
-          }
-          id(pt_assoc) = camper::phone::assoc;
-          id(pt_ch) = camper::phone::channel;
-          id(pt_auth) = camper::phone::authmode;
-          id(pt_rssi) = camper::phone::rssi;
-          id(pt_att) = camper::phone::attempts;
-          id(pt_hs) = camper::phone::hs_fail;
-          id(pt_noap) = camper::phone::noap;
-          id(pt_other) = camper::phone::other;
-          id(pt_reason) = camper::phone::last_reason;
-          id(pt_secs) = id(test_secs);
-          id(pt_sc_err) = camper::phone::scan_err;
-          id(pt_sc_total) = camper::phone::scan_total;
-          id(pt_sc_found) = camper::phone::scan_found;
-          id(pt_sc_rssi) = camper::phone::scan_rssi;
-          id(pt_sc_ch) = camper::phone::scan_ch;
-          id(pt_sc_auth) = camper::phone::scan_auth;
-          id(pt_bssid_tail) = ((uint32_t) camper::phone::bssid[3] << 16) | ((uint32_t) camper::phone::bssid[4] << 8) |
-                              camper::phone::bssid[5];
-          global_preferences->sync();
-          ESP_LOGW("phone", "probe done after %u s, rebooting to the normal Wi-Fi list", (unsigned) id(test_secs));
-          App.safe_reboot();
   - interval: 5s
     then:
       - if:
@@ -511,40 +341,6 @@ text_sensor:
       if (wifi::global_wifi_component->is_connected())
         return std::string("Joined: ") + id(wifi_ssid_ts).state;
       return std::string("Own hotspot: UNODE-Camper (no network joined)");
-  # What happened on the phone hotspot in the last test (kept across restarts).
-  - platform: template
-    name: "Camper phone hotspot test"
-    update_interval: 60s
-    lambda: |-
-      if (!id(pt_valid)) return std::string("no phone hotspot test run yet");
-      char b[300];
-      if (id(pt_conn)) {
-        snprintf(b, sizeof b, "connected to the phone hotspot after %u s: IP %u.%u.%u.%u, channel %u, %s, signal %d dBm; stayed %u s, then went back to the normal list",
-                 (unsigned) id(pt_conn_at), (unsigned) (id(pt_ip) >> 24), (unsigned) ((id(pt_ip) >> 16) & 0xFF),
-                 (unsigned) ((id(pt_ip) >> 8) & 0xFF), (unsigned) (id(pt_ip) & 0xFF), (unsigned) id(pt_ch),
-                 camper::phone::auth_name(id(pt_auth)), id(pt_rssi), (unsigned) (id(pt_secs) - id(pt_conn_at)));
-        return std::string(b);
-      }
-      if (!id(pt_assoc) && id(pt_att) == 0) {
-        snprintf(b, sizeof b, "did not connect: no attempt in %u s (phone hotspot off, 5 GHz only, or out of range)",
-                 (unsigned) id(pt_secs));
-      } else if (!id(pt_assoc)) {
-        snprintf(b, sizeof b, "did not connect, hotspot not reachable: %u attempts, %u not found, %u rejected, %u other, last reason %u, %u s",
-                 (unsigned) id(pt_att), (unsigned) id(pt_noap), (unsigned) id(pt_hs), (unsigned) id(pt_other),
-                 (unsigned) id(pt_reason), (unsigned) id(pt_secs));
-      } else {
-        snprintf(b, sizeof b, "hotspot answered but the connection failed: channel %u, %s, signal %d dBm; %u attempts, %u rejected (wrong password?), %u not found, %u other, last reason %u, %u s",
-                 (unsigned) id(pt_ch), camper::phone::auth_name(id(pt_auth)), id(pt_rssi),
-                 (unsigned) id(pt_att), (unsigned) id(pt_hs), (unsigned) id(pt_noap), (unsigned) id(pt_other),
-                 (unsigned) id(pt_reason), (unsigned) id(pt_secs));
-      }
-      char s[160];
-      if (id(pt_sc_err) != 0) snprintf(s, sizeof s, " | own scan failed (error %d)", id(pt_sc_err));
-      else if (id(pt_sc_found)) snprintf(s, sizeof s, " | own scan: %u networks heard, hotspot at channel %u, %s, %d dBm",
-                                         (unsigned) id(pt_sc_total), (unsigned) id(pt_sc_ch),
-                                         camper::phone::auth_name(id(pt_sc_auth)), id(pt_sc_rssi));
-      else snprintf(s, sizeof s, " | own scan: %u networks heard, hotspot NOT among them", (unsigned) id(pt_sc_total));
-      return std::string(b) + s;
   - platform: wifi_info
     ssid:
       id: wifi_ssid_ts
@@ -569,20 +365,6 @@ binary_sensor:
       return id(have_data) && (millis() - id(last_ok_ms)) < 3UL * ${poll_s} * 1000UL;
 
 switch:
-  # Use the phone hotspot instead of the home Wi-Fi: turn ON in HA (or on the page). The node restarts with only the
-  # phone hotspot in its Wi-Fi list, stays on it ${alt_hold_s} s after it connected, then restarts on the normal list and
-  # reports in "Camper phone hotspot test". It is offline for HA for about 3-4 minutes meanwhile (Rover reading pauses).
-  - platform: template
-    id: phone_probe
-    name: "Camper use phone hotspot"
-    optimistic: true
-    restore_mode: ALWAYS_OFF
-    turn_on_action:
-      - lambda: |-
-          id(phone_test) = 1;
-          global_preferences->sync();
-      - delay: 2s
-      - lambda: 'App.safe_reboot();'
   # TEST ONLY: feed made-up Rover values (10-minute sun cycle) to test the page, MQTT and HA without a Rover.
   - platform: template
     id: test_data
