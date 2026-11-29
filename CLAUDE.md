@@ -15,6 +15,8 @@
 ## Architecture
 - `esphome/` — one ESPHome YAML per node (`unode-gen-poc.yaml` = generator node) + `secrets.yaml.example`.
 - `examples/` — standalone Arduino bench sketches; not node firmware.
+- `homeassistant/` — HA side, separate from the firmware and reusable on any HA: blueprints (generic alerts), packages (one per node type), mosquitto ACL example. See homeassistant/README.md.
+- `tools/camper-build.py` — builds/flashes the camper node with secrets from one private .env (not secrets.yaml).
 - Data flow: node → trailer Wi-Fi (2.4 GHz) → MQTT (Mosquitto add-on on the HA Pi) → HA entities via MQTT discovery. HA does all logging and alerting.
 - Iteration 2 radio (owner): ESP-NOW to the shared SNODE receiver at the trailer (channel follow), which forwards to HA as `esphome.unode_report`. LoRa/Meshtastic is deferred until the first SNODE/UNODE versions are field-tested.
 - Generator node wake (owner: G1): ESP32-C3 deep sleep with GPIO level wake on the 5 V sense (firmware arms the opposite level before sleeping) + timer heartbeat that also reads the starter battery.

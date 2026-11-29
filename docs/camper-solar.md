@@ -137,7 +137,7 @@ Same transport as the generator node (Mosquitto add-on on the HA Pi, MQTT discov
 - A "Camper test data" switch (made-up Rover values through the same parser) was used for the first broker tests and
   then **removed** (2026-11-28) now that the real Rover is read.
 
-**HA end** (`homeassistant/camper.yaml`, a package):
+**HA end** (`homeassistant/packages/camper.yaml`, a package built from the reusable blueprints in `homeassistant/blueprints/`; see `homeassistant/README.md`):
 - Entities come from discovery. The package adds an alert-enable switch, a low-battery voltage setting
   (default 12.0 V, UNVERIFIED: set from the real battery) and two alerts: battery low (below the setting for 10 min)
   and "solar controller not reachable" (Rover link OFF for 10 min while the node is online).
