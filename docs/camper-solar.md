@@ -185,6 +185,27 @@ Secrets are not in the repo and not in ESPHome's `secrets.yaml`. The camper YAML
 the 14 keys this node needs to ESPHome: `python tools/camper-build.py check | compile | upload [host] | run [host]`.
 Values are never printed. The `.env` file also holds secrets for other projects; they are not read.
 
+## MQTT access control (own user, own topics)
+
+Why: the node's firmware contains its MQTT password (anyone with physical access can read the ESP32's flash, UNVERIFIED here,
+but usual for ESP32 without flash encryption). With the shared broker user, a stolen node
+could read and write every topic on the Pi. With an ACL it can only touch its own.
+
+- Files: `homeassistant/mosquitto/accesscontrollist.example` (rules) and the two-file setup of the official Mosquitto app
+  ([docs](https://github.com/home-assistant/addons/blob/master/mosquitto/DOCS.md)): `/share/mosquitto/acl.conf` with
+  `acl_file /share/mosquitto/accesscontrollist`, the rules file next to it, and `customize: {active: true, folder: mosquitto}`.
+- Camper user `unode_camper`: read/write `unode/camper_01/#`, write its own discovery `homeassistant/+/unode-camper-01/+/config`,
+  read `homeassistant/status`. Nothing else. `addons` and `homeassistant` stay unrestricted (required by HA).
+- **Danger:** with an ACL active, every MQTT user not listed gets no access. List all existing clients first.
+- Rollout, in this order (so nothing breaks half-way):
+  1. Mosquitto app configuration: add a local login `unode_camper` with a new password (`logins:`), restart the app.
+  2. Put that user and password in `.env` as `mqtt_user` / `mqtt_password`; `python tools/camper-build.py run`; check the node
+     reconnects (HA shows it online). The ACL is not active yet, so this step is safe.
+  3. Create the two files in `/share/mosquitto/` (add all other existing users to the rules file), enable `customize`, restart the app.
+  4. `python tools/mqtt-acl-test.py` must print `RESULT: as expected`; check HA still shows the entities and the generator node.
+- Baseline before any ACL (VERIFIED 2026-11-28, with the shared user): the test shows 5 of 9 checks `ALLOWED` that must be denied,
+  so the test detects the missing ACL. The ACL itself is UNVERIFIED until step 4.
+
 ## Power (UNVERIFIED arithmetic)
 
 - An ESP32 with Wi-Fi hotspot and BLE client draws roughly 100 to 150 mA at 5 V (about 0.5 to 0.75 W).
