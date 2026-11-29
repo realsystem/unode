@@ -1,0 +1,69 @@
+blueprint:
+  name: UNODE - number below a limit
+  description: >-
+    Sends a notification when a numeric sensor of a UNODE node stays below a limit for some minutes
+    (for example the camper battery voltage, or the generator starter battery). The limit is a number
+    helper, so it can be changed from the dashboard. Reusable for every UNODE type; HA ignores
+    `unavailable` and `unknown`, so a node that is off or a Rover that is silent never triggers it.
+    Status: UNVERIFIED until loaded in HA.
+  domain: automation
+  source_url: https://github.com/realsystem/unode/blob/main/homeassistant/blueprints/automation/unode/sensor_low.yaml
+  input:
+    sensor:
+      name: Sensor
+      selector:
+        entity:
+          domain: sensor
+    threshold:
+      name: Limit (a number helper, input_number)
+      selector:
+        entity:
+          domain: input_number
+    minutes:
+      name: Minutes below the limit before alerting
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 240
+          unit_of_measurement: min
+    enabled:
+      name: Alerts on (a switch helper, input_boolean)
+      selector:
+        entity:
+          domain: input_boolean
+    notify_service:
+      name: Notify service
+      default: notify.notify
+      selector:
+        text:
+    title:
+      name: Title
+      default: UNODE alert
+      selector:
+        text:
+    message:
+      name: Message (templates allowed)
+      default: "{{ trigger.to_state.name }} is {{ trigger.to_state.state }}"
+      selector:
+        text:
+
+mode: single
+
+triggers:
+  - trigger: numeric_state
+    entity_id: !input sensor
+    below: !input threshold
+    for:
+      minutes: !input minutes
+
+conditions:
+  - condition: state
+    entity_id: !input enabled
+    state: "on"
+
+actions:
+  - action: !input notify_service
+    data:
+      title: !input title
+      message: !input message

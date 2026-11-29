@@ -1,0 +1,64 @@
+blueprint:
+  name: UNODE - on/off sensor stays off
+  description: >-
+    Sends a notification when a binary sensor of a UNODE node stays OFF for some minutes (for example the camper's
+    "Rover link", or a node's "Node status" for a node that should always be online, like the farm generator node).
+    An entity that becomes `unavailable` (node offline) does not count as OFF, so an alert about a node being away
+    from home Wi-Fi needs a separate automation. Reusable for every UNODE type.
+    Status: UNVERIFIED until loaded in HA.
+  domain: automation
+  source_url: https://github.com/realsystem/unode/blob/main/homeassistant/blueprints/automation/unode/binary_off_for.yaml
+  input:
+    sensor:
+      name: Binary sensor
+      selector:
+        entity:
+          domain: binary_sensor
+    minutes:
+      name: Minutes off before alerting
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 240
+          unit_of_measurement: min
+    enabled:
+      name: Alerts on (a switch helper, input_boolean)
+      selector:
+        entity:
+          domain: input_boolean
+    notify_service:
+      name: Notify service
+      default: notify.notify
+      selector:
+        text:
+    title:
+      name: Title
+      default: UNODE alert
+      selector:
+        text:
+    message:
+      name: Message
+      default: "{{ trigger.to_state.name }} has been off"
+      selector:
+        text:
+
+mode: single
+
+triggers:
+  - trigger: state
+    entity_id: !input sensor
+    to: "off"
+    for:
+      minutes: !input minutes
+
+conditions:
+  - condition: state
+    entity_id: !input enabled
+    state: "on"
+
+actions:
+  - action: !input notify_service
+    data:
+      title: !input title
+      message: !input message

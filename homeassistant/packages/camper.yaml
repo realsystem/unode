@@ -1,0 +1,51 @@
+# HA settings and alerts of the UNODE camper node (design: docs/camper-solar.md, "Home Assistant link").
+# Entities come from the node's MQTT discovery; this package only adds two helpers and two alerts, built from the
+# reusable blueprints in ../blueprints/automation/unode/. Install: homeassistant/README.md.
+# Status: UNVERIFIED until loaded in HA.
+#
+# Entity ids: HA builds them as <device name>_<entity name>, so "Camper battery voltage" of the device "UNODE Camper"
+# is sensor.unode_camper_camper_battery_voltage (VERIFIED in the owner's HA). If yours differ, edit them here only.
+# The camper is often away from home Wi-Fi, so "node offline" is deliberately NOT an alert here.
+
+input_number:
+  camper_low_battery_v:
+    name: Camper low battery voltage
+    min: 10
+    max: 14
+    step: 0.1
+    unit_of_measurement: V
+    mode: box
+    initial: 12.0       # UNVERIFIED: depends on the battery type (lead-acid vs LiFePO4); set it from the real battery
+
+input_boolean:
+  camper_alerts_on:
+    name: Camper alerts on
+    initial: true
+
+automation:
+  - id: camper_low_battery
+    alias: Camper battery low
+    use_blueprint:
+      path: unode/sensor_low.yaml
+      input:
+        sensor: sensor.unode_camper_camper_battery_voltage
+        threshold: input_number.camper_low_battery_v
+        minutes: 10
+        enabled: input_boolean.camper_alerts_on
+        title: Camper battery low
+        message: >-
+          Camper battery is {{ states('sensor.unode_camper_camper_battery_voltage') }} V
+          (alert below {{ states('input_number.camper_low_battery_v') }} V).
+
+  # Rover link OFF = the node is online but gets no answer from the Renogy controller. When the node itself is offline
+  # the entity is `unavailable`, not OFF, so this alert does not fire while the camper is away from home Wi-Fi.
+  - id: camper_rover_link_lost
+    alias: Camper solar controller not reachable
+    use_blueprint:
+      path: unode/binary_off_for.yaml
+      input:
+        sensor: binary_sensor.unode_camper_rover_link
+        minutes: 10
+        enabled: input_boolean.camper_alerts_on
+        title: Camper solar controller not reachable
+        message: The camper node is online but gets no answer from the Renogy controller (Bluetooth module off or out of range).
