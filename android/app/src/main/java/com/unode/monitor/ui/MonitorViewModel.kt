@@ -9,7 +9,11 @@ import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.unode.monitor.data.SettingsRepository
+import com.unode.monitor.model.CamperData
+import com.unode.monitor.model.CamperResult
 import com.unode.monitor.model.CheckResult
+import com.unode.monitor.model.Login
+import com.unode.monitor.network.CamperClient
 import com.unode.monitor.model.ConnectionState
 import com.unode.monitor.model.Endpoint
 import com.unode.monitor.model.ManualTest
@@ -54,10 +58,24 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
     private val client = UnodeClient()
     private val discovery = DeviceDiscovery(app)
     private val scanner = SubnetScanner(client)
+    private val camperClient = CamperClient()
     private val connectivity = app.getSystemService(ConnectivityManager::class.java)
 
     private val _ui = MutableStateFlow(MonitorUiState())
     val ui: StateFlow<MonitorUiState> = _ui.asStateFlow()
+
+    private var login = Login()
+    private var camperJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            repo.login.distinctUntilChanged().collect { l ->
+                login = l
+                _ui.update { it.copy(camper = it.camper.copy(hasLogin = l.isSet, message = null)) }
+                _ui.value.endpoint?.let { e -> if (_ui.value.state == ConnectionState.CONNECTED) refreshCamper(e) }
+            }
+        }
+    }
 
     private var running = false
     private var monitorJob: Job? = null
@@ -94,6 +112,7 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
     fun stop() {
         running = false
         monitorJob?.cancel()
+        camperJob?.cancel()
         unregisterNetworkCallback()
     }
 
@@ -141,6 +160,70 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearManualTest() {
         _ui.update { it.copy(manualTest = null) }
+    }
+
+    // --- camper: temperature, photo, daily stats (need the node login) ----------------------------------------
+
+    fun saveLogin(user: String, password: String) {
+        viewModelScope.launch { repo.saveLogin(user, password) }
+    }
+
+    /** Reads `/camper.json` (and the photo when a new one exists) unless a read or a photo request is already running. */
+    private fun refreshCamper(endpoint: Endpoint) {
+        if (!login.isSet || camperJob?.isActive == true) return
+        camperJob = viewModelScope.launch { loadCamper(endpoint) }
+    }
+
+    private suspend fun loadCamper(endpoint: Endpoint): CamperResult<CamperData> {
+        val result = camperClient.data(endpoint, login)
+        when (result) {
+            is CamperResult.Ok -> {
+                val d = result.value
+                _ui.update { it.copy(camper = it.camper.copy(data = d, message = null)) }
+                if (d.photo != null && d.photo != _ui.value.camper.photoName && !d.photoBusy) loadPhoto(endpoint, d.photo)
+            }
+            is CamperResult.Failed -> _ui.update { it.copy(camper = it.camper.copy(message = result.reason)) }
+        }
+        return result
+    }
+
+    private suspend fun loadPhoto(endpoint: Endpoint, name: String) {
+        when (val p = camperClient.photo(endpoint, login)) {
+            is CamperResult.Ok -> _ui.update { it.copy(camper = it.camper.copy(photo = p.value, photoName = name, message = null)) }
+            is CamperResult.Failed -> _ui.update { it.copy(camper = it.camper.copy(message = "Photo: ${p.reason}")) }
+        }
+    }
+
+    /** "Take photo": the node saves a picture on its SD card; the new one is fetched and shown when it is ready. */
+    fun takePhoto() {
+        val endpoint = _ui.value.endpoint ?: return
+        if (!login.isSet || _ui.value.camper.takingPhoto) return
+        camperJob?.cancel()
+        _ui.update { it.copy(camper = it.camper.copy(takingPhoto = true, message = null)) }
+        camperJob = viewModelScope.launch {
+            try {
+                val before = _ui.value.camper.photoName
+                when (val r = camperClient.takePhoto(endpoint, login)) {
+                    is CamperResult.Failed -> {
+                        _ui.update { it.copy(camper = it.camper.copy(message = r.reason)) }
+                        return@launch
+                    }
+                    is CamperResult.Ok -> {}
+                }
+                repeat(PHOTO_POLLS) {
+                    delay(PHOTO_POLL_MS)
+                    val d = (camperClient.data(endpoint, login) as? CamperResult.Ok)?.value ?: return@repeat
+                    _ui.update { it.copy(camper = it.camper.copy(data = d)) }
+                    if (!d.photoBusy && d.photo != null && d.photo != before) {
+                        loadPhoto(endpoint, d.photo)
+                        return@launch
+                    }
+                }
+                _ui.update { it.copy(camper = it.camper.copy(message = "The photo is taking too long")) }
+            } finally {
+                _ui.update { it.copy(camper = it.camper.copy(takingPhoto = false)) }
+            }
+        }
     }
 
     // --- loops -------------------------------------------------------------------------------------------------
@@ -197,6 +280,7 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
                             message = null,
                         )
                     }
+                    refreshCamper(endpoint)
                 }
                 is CheckResult.Failed -> {
                     failures++
@@ -325,6 +409,8 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private companion object {
+        const val PHOTO_POLLS = 20
+        const val PHOTO_POLL_MS = 1_500L
         const val CHECK_INTERVAL_MS = 5_000L
         const val LOSS_AFTER_FAILURES = 2
         const val REDISCOVER_COOLDOWN_MS = 15_000L

@@ -1,4 +1,4 @@
-# UNODE camper node POC: Renogy Rover 40 monitor over its BT-1 Bluetooth module (design: docs/camper-solar.md)
+﻿# UNODE camper node POC: Renogy Rover 40 monitor over its BT-1 Bluetooth module (design: docs/camper-solar.md)
 # Hardware: ESP32-CAM (AI-Thinker), camera unused. USB 5 V for the bench; later camper 12 V -> fuse -> 5 V buck.
 # Standalone: no HA, no Pi. Phone browser opens http://unode-camper-01.local (or the hotspot address).
 # Status: UNVERIFIED until the bench test against the real Rover (see "Steps" in the design doc).
@@ -18,6 +18,7 @@ substitutions:
   name: unode-camper-01
   friendly_name: UNODE Camper
   poll_s: "10"          # seconds between Rover reads (the community project uses 30)
+  timezone: America/Los_Angeles   # for the daily stats row and photo names
   scan_all: "false"    # "true": log every named Bluetooth device nearby (to find the BT-1's address)
 
 esphome:
@@ -32,15 +33,64 @@ external_components:
   - source:
       type: local
       path: components
-    components: [unode_status]
+    components: [unode_status, unode_sd]
 
 unode_status:
   device: ${name}
+
+# On-board microSD (1-bit: CLK GPIO14, CMD GPIO15, D0 GPIO2) + camera. Daily stats row and photos are saved on the card;
+# GET /sd/latest.jpg and /sd/stats.csv (web_server password) download them. Remove the card while flashing over USB.
+unode_sd:
+  id: sd
+  camera_id: cam
+  temperature_id: cabin_t
+  humidity_id: cabin_h
+
+# PSRAM holds the camera frame buffer (AI-Thinker ESP32-CAM has 4 MB; GPIO16 is its chip select).
+psram:
+
+# AI-Thinker pinout. No `name` entity is exposed: the camera is used only through unode_sd.
+esp32_camera:
+  id: cam
+  name: "Camper camera"
+  internal: true
+  external_clock:
+    pin: GPIO0
+    frequency: 20MHz
+  i2c_pins:
+    sda: GPIO26
+    scl: GPIO27
+  data_pins: [GPIO5, GPIO18, GPIO19, GPIO21, GPIO36, GPIO39, GPIO34, GPIO35]
+  vsync_pin: GPIO25
+  href_pin: GPIO23
+  pixel_clock_pin: GPIO22
+  power_down_pin: GPIO32
+  resolution: 1280x1024
+  jpeg_quality: 12
+  idle_framerate: 0 fps    # no background capture: only when a photo is requested
+
+time:
+  - platform: sntp
+    id: sntp_time
+    timezone: ${timezone}
+    on_time:
+      # One CSV row per day on the card (empty cells = the Rover was not answering).
+      - seconds: 0
+        minutes: 55
+        hours: 23
+        then:
+          - script.execute: save_stats
 
 esp32:
   board: esp32cam
   framework:
     type: esp-idf
+    sdkconfig_options:
+      CONFIG_FATFS_LFN_NONE: "n"
+      CONFIG_FATFS_LFN_HEAP: "y"      # long file names on the SD card (photo names like 20261129_091745.jpg)
+      CONFIG_FATFS_MAX_LFN: "64"
+      CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP: "y"   # camera + SD + BLE + Wi-Fi do not fit in internal RAM otherwise
+      CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL: "2048"
 
 logger:
   level: INFO
@@ -50,6 +100,7 @@ ota:
     password: !env_var ota_password
 
 wifi:
+  power_save_mode: none   # always-on node on 12 V: full-speed Wi-Fi for the photo download
   # Joins whichever of the three is available, highest priority first: phone hotspot, then the camper's
   # Starlink, then home. A network that is not in range is skipped. If none can be joined, the red LED sends SOS
   # (see the sos_led script) and the node starts its own hotspot after a while.
@@ -146,6 +197,22 @@ output:
       inverted: true
 
 script:
+  # One CSV row on the SD card (empty cells = the Rover is not answering): daily at 23:55 and from the button.
+  - id: save_stats
+    then:
+      - lambda: |-
+          auto t = id(sntp_time).now();
+          if (!t.is_valid()) return;
+          char head[24];
+          strftime(head, sizeof head, "%Y-%m-%d,%H:%M", localtime(&t.timestamp));
+          std::string row = std::string(head) + "," + unode_sd::num(id(batt_v).state, 2) + "," +
+                            unode_sd::num(id(soc).state, 0) + "," + unode_sd::num(id(gen_today).state, 0) + "," +
+                            unode_sd::num(id(cons_today).state, 0) + "," + unode_sd::num(id(ah_in_today).state, 0) + "," +
+                            unode_sd::num(id(cabin_t).state, 1) + "," + unode_sd::num(id(cabin_h).state, 0) + "," +
+                            unode_sd::num(id(wifi_rssi).state, 0);
+          id(sd)->append_line("stats.csv", row.c_str(),
+              "date,time,battery_v,soc_pct,generation_wh,consumption_wh,charge_ah,cabin_c,cabin_humidity_pct,wifi_dbm");
+      - component.update: last_stats
   - id: blink
     mode: restart
     then:
@@ -412,14 +479,17 @@ sensor:
     pin: GPIO13
     update_interval: 30s
     temperature:
+      id: cabin_t
       name: "Camper cabin temperature"
       expire_after: 120s
       retain: false
     humidity:
+      id: cabin_h
       name: "Camper cabin humidity"
       expire_after: 120s
       retain: false
   - platform: wifi_signal
+    id: wifi_rssi
     name: "WiFi signal"
     update_interval: 60s
     entity_category: diagnostic
@@ -437,6 +507,26 @@ text_sensor:
     id: load_on
     name: "Camper load output"     # on / off / unknown (a text sensor so it can be unknown)
     retain: false
+  # SD card state, free space and the last photo (see unode_sd).
+  - platform: template
+    name: "SD card"
+    entity_category: diagnostic
+    update_interval: 30s
+    lambda: |-
+      return id(sd)->status();
+  - platform: template
+    id: last_stats
+    name: "Camper last daily stats"      # last row of stats.csv on the SD card
+    update_interval: 10min
+    retain: false
+    lambda: |-
+      return id(sd)->stats_summary();
+  - platform: template
+    name: "Camper last photo"
+    update_interval: 10s
+    retain: false
+    lambda: |-
+      return id(sd)->last_photo_name();
   # Which Wi-Fi the node is on (the SSID) and its address.
   - platform: wifi_info
     ssid:
@@ -460,3 +550,14 @@ binary_sensor:
 button:
   - platform: restart
     name: "Restart"
+  # One photo to the SD card; download it from http://<node>/sd/latest.jpg (web_server login).
+  - platform: template
+    name: "Take photo"
+    on_press:
+      - lambda: |-
+          id(sd)->take_photo("");
+  # Writes the stats row now (the daily one is at 23:55).
+  - platform: template
+    name: "Save stats now"
+    on_press:
+      - script.execute: save_stats

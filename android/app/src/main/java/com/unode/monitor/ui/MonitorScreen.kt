@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +46,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import com.unode.monitor.model.CamperUiState
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -74,6 +79,8 @@ fun MonitorScreen(
     onSaveManual: (enabled: Boolean, address: String) -> Unit,
     onTestManual: (address: String) -> Unit,
     onGrantLocalNetwork: () -> Unit,
+    onTakePhoto: () -> Unit,
+    onSaveLogin: (user: String, password: String) -> Unit,
 ) {
     Scaffold(
         topBar = {
@@ -97,12 +104,14 @@ fun MonitorScreen(
             }
             if (!ui.localNetworkAllowed) PermissionCard(onGrantLocalNetwork)
             DeviceCard(ui)
+            if (ui.state == ConnectionState.CONNECTED) CamperCard(ui.camper, onTakePhoto)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = onRefresh, modifier = Modifier.weight(1f)) { Text("Rediscover") }
                 Button(onClick = onOpenWeb, enabled = ui.endpoint != null, modifier = Modifier.weight(1f)) {
                     Text("Open UNODE webpage")
                 }
             }
+            LoginCard(ui.camper.hasLogin, onSaveLogin)
             ManualCard(ui, onSaveManual, onTestManual)
             Spacer(Modifier.height(8.dp))
         }
@@ -159,6 +168,100 @@ private fun DeviceCard(ui: MonitorUiState) {
             )
             InfoRow("Device uptime", ui.uptimeSeconds?.let { formatUptime(it) } ?: "-")
             InfoRow("Found by", ui.foundBy ?: "-")
+        }
+    }
+}
+
+/** Cabin temperature and humidity, "Take photo" with the last photo, and the last daily stats from the SD card. */
+@Composable
+private fun CamperCard(camper: CamperUiState, onTakePhoto: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Camper", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+            if (!camper.hasLogin) {
+                Text(
+                    "Enter the node login below to see the temperature, the photo and the daily stats.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                return@Column
+            }
+            val d = camper.data
+            InfoRow("Temperature", formatTemperature(d?.tempC))
+            InfoRow("Humidity", d?.humidityPct?.let { "${it.toInt()} %" } ?: "-")
+            Button(onClick = onTakePhoto, enabled = !camper.takingPhoto, modifier = Modifier.fillMaxWidth()) {
+                Text(if (camper.takingPhoto) "Taking photo..." else "Take photo")
+            }
+            camper.photo?.let {
+                Image(
+                    bitmap = it.asImageBitmap(),
+                    contentDescription = "Last photo from the camper",
+                    modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium),
+                    contentScale = ContentScale.FillWidth,
+                )
+                Text(
+                    formatPhotoName(camper.photoName),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } ?: Text(
+                if (d?.photo == null) "No photo yet" else "Loading the photo...",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            HorizontalDivider()
+            Text("Last daily stats", fontWeight = FontWeight.SemiBold)
+            val s = d?.stats
+            if (s == null) {
+                Text("No stats yet", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                InfoRow("When", "${s.date} ${s.time}")
+                InfoRow("Battery", "${formatNumber(s.batteryV, " V", 2)} (${formatNumber(s.socPct, " %", 0)})")
+                InfoRow("Generation", formatNumber(s.generationWh, " Wh", 0))
+                InfoRow("Consumption", formatNumber(s.consumptionWh, " Wh", 0))
+                InfoRow("Charge", formatNumber(s.chargeAh, " Ah", 0))
+                InfoRow("Cabin", "${formatTemperature(s.cabinC)}, ${formatNumber(s.cabinHumidityPct, " %", 0)}")
+            }
+            camper.message?.let { Text(it, color = StatusRed, style = MaterialTheme.typography.bodyMedium) }
+        }
+    }
+}
+
+/** User and password of the node web page (the same as in the browser). Stored on this phone only; the password encrypted. */
+@Composable
+private fun LoginCard(hasLogin: Boolean, onSave: (String, String) -> Unit) {
+    var user by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Node login", fontWeight = FontWeight.SemiBold)
+            Text(
+                if (hasLogin) "A login is saved. Type new values to change it."
+                else "The photo and the stats are password protected. Use the same user and password as the UNODE webpage.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(
+                value = user,
+                onValueChange = { user = it },
+                label = { Text("User") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                label = { Text("Password") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Button(
+                onClick = { onSave(user, password); password = "" },
+                enabled = user.isNotBlank() && password.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Save login") }
         }
     }
 }
