@@ -95,6 +95,7 @@ bool UnodeSd::take_photo(const std::string &name) {
   if (!this->mounted_ || this->camera_ == nullptr || this->pending_)
     return false;
   this->pending_ = true;
+  this->flash_light_(true);  // bright LED on while the exposure settles and the picture is taken
   if (name.empty()) {
     char n[24];
     const time_t now = time(nullptr);
@@ -121,6 +122,7 @@ void UnodeSd::on_camera_image(const std::shared_ptr<camera::CameraImage> &image)
     return;
   if (millis() - this->pending_since_ > PHOTO_TIMEOUT_MS) {
     this->pending_ = false;
+    this->flash_light_(false);
     this->last_error_ = "photo timeout";
     return;
   }
@@ -131,6 +133,7 @@ void UnodeSd::on_camera_image(const std::shared_ptr<camera::CameraImage> &image)
   }
   const std::string path = std::string(PHOTO_DIR) + "/photo_" + this->pending_name_ + ".jpg";
   this->pending_ = false;
+  this->flash_light_(false);
   FILE *f = fopen(path.c_str(), "wb");
   if (f == nullptr) {
     this->last_error_ = "cannot write photo";
@@ -289,7 +292,7 @@ var last=null;
 function v(x,u){return x===null||x===undefined?'?':x+u}
 async function load(){
  try{var j=await (await fetch('/camper.json')).json();
- document.getElementById('env').textContent=v(j.temp_c,' ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°C')+'   '+v(j.humidity_pct,' %');
+ document.getElementById('env').textContent=v(j.temp_c,' ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°C')+'   '+v(j.humidity_pct,' %');
  var b=document.getElementById('b');b.disabled=j.photo_busy;
  document.getElementById('m').textContent=j.photo_busy?'taking photo...':(j.photo||'no photo yet');
  if(j.photo&&j.photo!==last){last=j.photo;document.getElementById('p').src='/sd/latest.jpg?'+j.photo}
@@ -298,7 +301,7 @@ async function load(){
  '<tr><td>Generation</td><td>'+v(s.generation_wh,' Wh')+'</td></tr>'+
  '<tr><td>Consumption</td><td>'+v(s.consumption_wh,' Wh')+'</td></tr>'+
  '<tr><td>Charge</td><td>'+v(s.charge_ah,' Ah')+'</td></tr>'+
- '<tr><td>Cabin</td><td>'+v(s.cabin_c,' ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°C')+', '+v(s.cabin_humidity_pct,' %')+'</td></tr>'}
+ '<tr><td>Cabin</td><td>'+v(s.cabin_c,' ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°C')+', '+v(s.cabin_humidity_pct,' %')+'</td></tr>'}
  else t='<tr><td>no stats yet</td></tr>';
  document.getElementById('s').innerHTML=t}catch(e){}
 }

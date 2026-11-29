@@ -7,7 +7,7 @@ ESP32 (ESP-IDF) only, needs `web_server` and `esp32_camera`. GPIO4/12/13 stay fr
 """
 import esphome.codegen as cg
 import esphome.config_validation as cv
-from esphome.components import esp32, esp32_camera, sensor
+from esphome.components import esp32, esp32_camera, output, sensor
 from esphome.const import CONF_ID
 
 DEPENDENCIES = ["web_server_base", "esp32_camera"]
@@ -23,6 +23,7 @@ CONFIG_SCHEMA = cv.Schema(
         cv.Required(CONF_CAMERA_ID): cv.use_id(esp32_camera.ESP32Camera),
         cv.Optional("temperature_id"): cv.use_id(sensor.Sensor),   # shown on /camper and /camper.json
         cv.Optional("humidity_id"): cv.use_id(sensor.Sensor),
+        cv.Optional("flash_id"): cv.use_id(output.BinaryOutput),   # flash LED, on while a photo is taken
     }
 ).extend(cv.COMPONENT_SCHEMA)
 
@@ -36,5 +37,7 @@ async def to_code(config):
     cg.add(var.set_camera(cam))
     if "temperature_id" in config:
         cg.add(var.set_temperature(await cg.get_variable(config["temperature_id"])))
+    if "flash_id" in config:
+        cg.add(var.set_flash(await cg.get_variable(config["flash_id"])))
     if "humidity_id" in config:
         cg.add(var.set_humidity(await cg.get_variable(config["humidity_id"])))

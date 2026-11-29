@@ -8,6 +8,7 @@
 #include "esphome/core/component.h"
 #include "esphome/components/web_server_base/web_server_base.h"
 #include "esphome/components/esp32_camera/esp32_camera.h"
+#include "esphome/components/output/binary_output.h"
 #include "esphome/components/sensor/sensor.h"
 #include "sdmmc_cmd.h"
 
@@ -29,6 +30,8 @@ class UnodeSd : public Component, public AsyncWebHandler, public camera::CameraL
   void set_camera(esp32_camera::ESP32Camera *camera) { this->camera_ = camera; }
   void set_temperature(sensor::Sensor *s) { this->temperature_ = s; }
   void set_humidity(sensor::Sensor *s) { this->humidity_ = s; }
+  /// Output that lights the flash LED (GPIO4) while a photo is taken.
+  void set_flash(output::BinaryOutput *o) { this->flash_ = o; }
   void setup() override;
   void dump_config() override;
   /// After web_server (WIFI - 1) has created the HTTP server.
@@ -58,6 +61,12 @@ class UnodeSd : public Component, public AsyncWebHandler, public camera::CameraL
   bool last_stats_row_(std::string &row) const;
   std::string camper_json_();
 
+  void flash_light_(bool on) {
+    if (this->flash_ != nullptr) {
+      if (on) this->flash_->turn_on(); else this->flash_->turn_off();
+    }
+  }
+  output::BinaryOutput *flash_{nullptr};
   sensor::Sensor *temperature_{nullptr};
   sensor::Sensor *humidity_{nullptr};
 

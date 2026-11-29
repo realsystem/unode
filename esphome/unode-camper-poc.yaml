@@ -1,4 +1,4 @@
-﻿# UNODE camper node POC: Renogy Rover 40 monitor over its BT-1 Bluetooth module (design: docs/camper-solar.md)
+# UNODE camper node POC: Renogy Rover 40 monitor over its BT-1 Bluetooth module (design: docs/camper-solar.md)
 # Hardware: ESP32-CAM (AI-Thinker), camera unused. USB 5 V for the bench; later camper 12 V -> fuse -> 5 V buck.
 # Standalone: no HA, no Pi. Phone browser opens http://unode-camper-01.local (or the hotspot address).
 # Status: UNVERIFIED until the bench test against the real Rover (see "Steps" in the design doc).
@@ -45,6 +45,7 @@ unode_sd:
   camera_id: cam
   temperature_id: cabin_t
   humidity_id: cabin_h
+  flash_id: flash_led
 
 # PSRAM holds the camera frame buffer (AI-Thinker ESP32-CAM has 4 MB; GPIO16 is its chip select).
 psram:
@@ -190,6 +191,10 @@ globals:
     initial_value: "false"
 
 output:
+  # Bright white flash LED of the ESP32-CAM (GPIO4; shared with SD D1, unused in 1-bit mode): on while a photo is taken.
+  - platform: gpio
+    id: flash_led
+    pin: GPIO4
   - platform: gpio
     id: led
     pin:
