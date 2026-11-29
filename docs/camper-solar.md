@@ -169,11 +169,12 @@ Decided 2026-11-28 (owner), replacing a first idea (a timed boot sequence with a
   not come back to the home Wi-Fi even with the phone hotspot and Starlink off. The cause was not found, so the sequence code was
   removed instead of fixed. Whether the plain priority list prefers priority over signal strength when several networks are in
   range is UNVERIFIED.
-- **Hostname:** the node's name is `unode-camper-01` (ESPHome uses it as the DHCP hostname and announces it with mDNS), so
-  `http://unode-camper-01.local` should work on any network it joins, **if the client does mDNS**. iPhone and Windows do;
-  Android browsers often do not. A router's DHCP name list (`unode-camper-01` without `.local`) works only where that router
-  does DNS for DHCP names. On the phone hotspot and Starlink this is UNVERIFIED; the address is also shown in the HA
-  sensor "IP address". Fallback: use the IP address.
+- **Hostname:** the node's name is `unode-camper-01` (ESPHome uses it as the DHCP hostname and announces it with mDNS).
+  VERIFIED 2026-11-28: from the Windows PC on the home Wi-Fi, both `unode-camper-01.local` and `unode-camper-01` resolve.
+  VERIFIED (owner): on the **phone** (on its own hotspot, the node joined to it) `http://unode-camper-01.local` did **not** open;
+  the IP address did. So on the phone, use the IP address (shown in the HA sensor "IP address" and, while on the phone
+  hotspot, in the phone's hotspot client list). Not tested: Starlink. Likely cause (UNVERIFIED): Android browsers do not
+  resolve `.local` names. The future phone app can find the node itself (Android service discovery) instead of using a name.
 
 ## MQTT access control (own user, own topics)
 
