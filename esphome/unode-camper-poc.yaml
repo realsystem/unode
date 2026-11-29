@@ -26,6 +26,17 @@ esphome:
   includes:
     - unode_camper_rover.h
 
+# GET /status -> {"device":"unode-camper-01","status":"online","uptime":<s>} for the UNODE Monitor phone app (no password,
+# only name, online and uptime). Local component: esphome/components/unode_status.
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [unode_status]
+
+unode_status:
+  device: ${name}
+
 esp32:
   board: esp32cam
   framework:
