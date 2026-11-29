@@ -100,8 +100,8 @@ inline const char *charge_state(uint8_t s) {
 }  // namespace camper
 
 // ---------------------------------------------------------------------------------------------------------
-// Phone-hotspot probe (design: docs/camper-solar.md, "Phone hotspot probe"). With the node's Wi-Fi list replaced by
-// the phone's hotspot and a deliberately wrong password, this collects what the Wi-Fi driver reports about it:
+// Phone-hotspot test (design: docs/camper-solar.md). With the node's Wi-Fi list replaced by the phone's hotspot,
+// this collects what the Wi-Fi driver reports about it:
 // association (channel, security, BSSID) and each disconnect (reason, signal). Nothing is stored in the repo.
 #if defined(USE_ESP32)
 #include "esp_event.h"
@@ -121,12 +121,13 @@ static volatile uint8_t noap = 0;         // "AP not found"
 static volatile uint8_t other = 0;
 static volatile uint8_t last_reason = 0;
 static bool registered = false;
+static char target[33] = {0};         // hotspot name to describe
 
 static void handler(void *, esp_event_base_t base, int32_t id, void *data) {
   if (base != WIFI_EVENT) return;
   if (id == WIFI_EVENT_STA_CONNECTED) {
     wifi_event_sta_connected_t *e = (wifi_event_sta_connected_t *) data;
-    if (e->ssid_len == 4 && memcmp(e->ssid, "stan", 4) == 0) {
+    if (e->ssid_len == strlen(target) && memcmp(e->ssid, target, e->ssid_len) == 0) {
       assoc = 1; channel = e->channel; authmode = e->authmode;
       for (int i = 0; i < 6; i++) bssid[i] = e->bssid[i];
     }
@@ -144,7 +145,37 @@ static void handler(void *, esp_event_base_t base, int32_t id, void *data) {
   }
 }
 
-inline void begin() {
+// Own Wi-Fi scan (so a hotspot that is visible but never connects can still be described). Result: scan_err (0 = ok),
+// scan_total networks heard, and whether `ssid` was among them with its signal, channel and security.
+static volatile int scan_err = -1;        // -1 = not tried
+static volatile uint8_t scan_total = 0;
+static volatile uint8_t scan_found = 0;
+static volatile int scan_rssi = 0;
+static volatile uint8_t scan_ch = 0;
+static volatile uint8_t scan_auth = 0;
+
+inline void scan_once(const char *ssid) {
+  wifi_scan_config_t cfg = {};
+  cfg.show_hidden = true;
+  cfg.scan_type = WIFI_SCAN_TYPE_ACTIVE;
+  esp_err_t e = esp_wifi_scan_start(&cfg, true);   // blocks about 2 s
+  scan_err = (int) e;
+  if (e != ESP_OK) return;
+  uint16_t n = 0;
+  esp_wifi_scan_get_ap_num(&n);
+  wifi_ap_record_t rec[20];
+  uint16_t m = n > 20 ? 20 : n;
+  esp_wifi_scan_get_ap_records(&m, rec);
+  scan_total = n > 250 ? 250 : n;
+  for (int i = 0; i < m; i++) {
+    if (strcmp((const char *) rec[i].ssid, ssid) == 0) {
+      scan_found = 1; scan_rssi = rec[i].rssi; scan_ch = rec[i].primary; scan_auth = rec[i].authmode;
+    }
+  }
+}
+
+inline void begin(const char *ssid) {
+  strncpy(target, ssid, sizeof(target) - 1);
   if (registered) return;
   registered = true;
   esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, &handler, nullptr);

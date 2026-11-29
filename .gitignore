@@ -3,3 +3,6 @@ secrets.yaml
 
 # ESPHome build output
 .esphome/
+
+# Private env file (secrets); the camper node reads it through tools/camper-build.py
+.env

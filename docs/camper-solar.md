@@ -109,7 +109,7 @@ hotspot and on Starlink Wi-Fi:
 - **Hotspot and Starlink at once:** ESPHome starts the hotspot only as a fallback when the Wi-Fi client cannot
   connect (UNVERIFIED for 2026.11; to confirm). Planned behavior: join Starlink if it is in range, otherwise
   start the hotspot after a timeout. A switch to force the hotspot is a later option.
-- **Security:** hotspot password and web page login are set in `secrets.yaml` (never committed). Anything the app
+- **Security:** hotspot password and web page login come from the private `.env` file (never committed; see "Secrets and building"). Anything the app
   can change (load switch, later) needs its own login.
 - **History:** the app asks for it, the node does not need HA. Keep a ring buffer in RAM (for example 5-minute
   samples for 24 h) and daily totals from the controller (generation today, Ah today). Survives only until a
@@ -155,6 +155,27 @@ Same transport as the generator node (Mosquitto add-on on the HA Pi, MQTT discov
 | HA shows the entities under one device "UNODE Camper" with correct units | UNVERIFIED until checked in HA |
 | HA handling of `nan`; the two alerts firing | UNVERIFIED until checked in HA |
 | Broker marks the node offline after power is pulled (last will) | UNVERIFIED |
+## Other Wi-Fi networks and the "use phone hotspot" switch
+
+- The node knows three networks, by priority: home (10), the camper's Starlink (5), the phone hotspot (1). Names and
+  passwords are in the private `.env` file. With several in range it takes the highest priority, then the stronger signal.
+  Whether this order is what ESPHome 2026.11 does with several visible networks is UNVERIFIED.
+- HA switch **"Camper use phone hotspot"** (MQTT discovery, from the node): the node restarts with only the phone hotspot
+  in its Wi-Fi list, stays on it 120 s after it connected, then restarts on the normal list. Result in the text sensor
+  **"Camper phone hotspot test"** (connected after N s, IP, channel, security, signal; or why not) and an HA notification.
+  Offline for HA about 3-4 minutes meanwhile. One boot only: a power cycle also returns to the normal list.
+- A first run with a deliberately wrong password and no hotspot reachable ended `did not connect: no attempt in 120 s`
+  (VERIFIED from the broker; the cause was not established).
+- Why this exists: it tests, from HA and without driving away, that the node can join a different network and be
+  reached there, and what the driver sees of that network.
+
+## Secrets and building
+
+Secrets are not in the repo and not in ESPHome's `secrets.yaml`. The camper YAML reads them with `!env_var`, and
+`tools/camper-build.py` loads one private `.env` file (default `../home_automation/.env`, or `UNODE_ENV_FILE`) and passes only
+the 14 keys this node needs to ESPHome: `python tools/camper-build.py check | compile | upload [host] | run [host]`.
+Values are never printed. The `.env` file also holds secrets for other projects; they are not read.
+
 ## Power (UNVERIFIED arithmetic)
 
 - An ESP32 with Wi-Fi hotspot and BLE client draws roughly 100 to 150 mA at 5 V (about 0.5 to 0.75 W).
