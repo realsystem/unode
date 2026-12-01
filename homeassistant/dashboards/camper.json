@@ -238,6 +238,108 @@
           ]
         }
       ]
+    },
+    {
+      "title": "Node health",
+      "path": "health",
+      "icon": "mdi:access-point-network",
+      "type": "sections",
+      "max_columns": 2,
+      "sections": [
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Link",
+              "icon": "mdi:access-point-network"
+            },
+            {
+              "type": "tile",
+              "entity": "binary_sensor.unode_camper_node_status",
+              "name": "Node"
+            },
+            {
+              "type": "gauge",
+              "entity": "sensor.unode_camper_wifi_signal",
+              "name": "Wi-Fi signal",
+              "min": -100,
+              "max": -30,
+              "severity": {
+                "red": -100,
+                "yellow": -80,
+                "green": -67
+              }
+            },
+            {
+              "type": "entities",
+              "show_header_toggle": false,
+              "entities": [
+                {
+                  "entity": "sensor.unode_camper_uptime",
+                  "name": "Uptime"
+                },
+                {
+                  "entity": "sensor.unode_camper_ip_address",
+                  "name": "IP address"
+                },
+                {
+                  "entity": "sensor.unode_camper_wi_fi_ssid",
+                  "name": "Wi-Fi network"
+                },
+                {
+                  "entity": "binary_sensor.unode_camper_rover_link",
+                  "name": "Solar controller link"
+                },
+                {
+                  "entity": "button.unode_camper_restart",
+                  "name": "Restart node"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Storage and logs",
+              "icon": "mdi:sd"
+            },
+            {
+              "type": "entities",
+              "show_header_toggle": false,
+              "entities": [
+                {
+                  "entity": "sensor.unode_camper_sd_card",
+                  "name": "SD card"
+                },
+                {
+                  "entity": "sensor.unode_camper_camper_last_photo",
+                  "name": "Last photo"
+                },
+                {
+                  "entity": "sensor.unode_camper_camper_last_daily_stats",
+                  "name": "Last daily stats row"
+                }
+              ]
+            },
+            {
+              "type": "history-graph",
+              "title": "Wi-Fi signal (24 h)",
+              "hours_to_show": 24,
+              "entities": [
+                {
+                  "entity": "sensor.unode_camper_wifi_signal",
+                  "name": "Wi-Fi signal"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
-  ]
+  ],
+  "title": "Camper"
 }

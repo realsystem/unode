@@ -58,12 +58,16 @@ stats now buttons, and the node's Wi-Fi/IP. It uses the entity ids above. To reu
 dashboard (the URL needs a hyphen), open it, three dots, Raw configuration editor, paste the file (JSON is valid YAML). A dashboard
 can also be created and filled with the websocket calls `lovelace/dashboards/create` and `lovelace/config/save`.
 
-## Camper node health dashboard
+## Camper dashboard: two views (2026-12-01)
 
-`dashboards/camper-node.json` is a second dashboard (URL `/unode-camper-node`, owner's choice 2026-12-01) about the node itself, not the camper power system: online/offline, Wi-Fi signal gauge and uptime, IP and network, the solar-controller link, camera picture, SD card, last photo, Take photo / Save stats buttons and a 24 h cabin and Wi-Fi history. Same install steps as above. It works on the bench with no solar controller attached.
+`dashboards/camper.json` now has two views in one dashboard (`/camper-unode`): "Camper" (power, solar, load, cabin, photo) and "Node health" (online, Wi-Fi signal gauge and 24 h history, uptime, IP and network, solar-controller link, restart, SD card, last photo and stats row). The health view works on the bench with no solar controller attached.
 
-### Known problem: duplicate ESPHome MQTT unique ids (VERIFIED 2026-12-01)
+### Unique ids: fixed for the camper node (VERIFIED 2026-12-01)
 
-ESPHome builds the MQTT discovery `unique_id` as `ESP` + type + name (for example `ESPsensoruptime`), without the node name. Two nodes that both have "Uptime", "WiFi signal", "Node status" or "Restart" therefore collide: HA registers the first node's entity and silently ignores the second's. Here the Generator POC owns those four ids, so the camper node's Uptime, WiFi signal, Node status and Restart do not exist in HA (the camper's data still arrives on `unode/camper_01/...`). The proper fix is `discovery_unique_id_generator: mac` under `mqtt:` in each node YAML; it changes every unique id of that node (HA creates new entities, old ones become orphans), so it needs a reflash and a dashboard update, and is not done yet.
+ESPHome builds the MQTT discovery `unique_id` as `ESP` + type + name (for example `ESPsensoruptime`), without the node name, so two nodes that both have "Uptime", "WiFi signal", "Node status" or "Restart" collide and HA silently ignores the second. The Generator POC owns those four ids, so the camper node's four entities were missing in HA. `unode-camper-poc.yaml` now sets `discovery_unique_id_generator: mac` under `mqtt:`, which makes every unique id `<mac>-<type>-<name>`.
 
-Workaround in use: three supplemental discovery messages published retained with their own unique ids (`unode_camper_01_node_online`, `_uptime`, `_wifi_signal`) that read the camper's existing topics (`unode/camper_01/status`, `.../sensor/uptime/state`, `.../sensor/wifi_signal/state`) and attach to the camper's device (identifiers `2462abd586ac`). They create `binary_sensor.unode_camper_01_node_online`, `sensor.unode_camper_01_uptime`, `sensor.unode_camper_01_wifi_signal`, which the node dashboard uses. If the broker loses its retained messages they must be published again.
+Migration done on the owner's HA (the same steps apply to any node you convert): 1) remove the node's old MQTT entities from the entity registry (`config/entity_registry/remove`, so the entity ids are free again), 2) flash the node (`python tools/camper-build.py upload <ip>`), 3) the node re-registers all entities under the same entity ids, plus the four that were missing (`sensor.unode_camper_uptime`, `sensor.unode_camper_wifi_signal`, `binary_sensor.unode_camper_node_status`, `button.unode_camper_restart`). History is kept because it is stored per entity id. The generator node still uses the old style ids (it was not changed); convert it the same way when it is next flashed, and do it before adding a third node.
+
+## Generator dashboard
+
+`dashboards/generator.json` is a separate dashboard for the generator POC (`/unode-generator`): running, run hours, vibration pulses per minute and raw vibration, node status, Wi-Fi signal, uptime, restart. It shows "unavailable" while the node is powered off.
