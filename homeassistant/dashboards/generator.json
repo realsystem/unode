@@ -1,0 +1,66 @@
+{
+  "title": "UNODE Generator",
+  "views": [
+    {
+      "title": "Generator",
+      "path": "generator",
+      "icon": "mdi:engine",
+      "type": "sections",
+      "max_columns": 2,
+      "sections": [
+        {
+          "type": "grid",
+          "cards": [
+            {"type": "heading", "heading": "Generator", "icon": "mdi:engine"},
+            {"type": "tile", "entity": "binary_sensor.unode_generator_poc_generator_running", "name": "Running", "icon": "mdi:engine"},
+            {
+              "type": "entities",
+              "show_header_toggle": false,
+              "entities": [
+                {"entity": "sensor.unode_generator_poc_generator_run_hours", "name": "Run hours"},
+                {"entity": "sensor.unode_generator_poc_vibration_pulses_per_minute", "name": "Vibration (pulses per minute)"},
+                {"entity": "binary_sensor.unode_generator_poc_vibration_raw", "name": "Vibration sensor (raw)"}
+              ]
+            },
+            {
+              "type": "history-graph",
+              "title": "Vibration (24 h)",
+              "hours_to_show": 24,
+              "entities": [
+                {"entity": "binary_sensor.unode_generator_poc_generator_running", "name": "Running"},
+                {"entity": "sensor.unode_generator_poc_vibration_pulses_per_minute", "name": "Pulses per minute"}
+              ]
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {"type": "heading", "heading": "Node", "icon": "mdi:access-point-network"},
+            {"type": "tile", "entity": "binary_sensor.unode_generator_poc_node_status", "name": "Node"},
+            {
+              "type": "gauge",
+              "entity": "sensor.unode_generator_poc_wifi_signal",
+              "name": "Wi-Fi signal",
+              "min": -100,
+              "max": -30,
+              "severity": {"red": -100, "yellow": -80, "green": -67}
+            },
+            {
+              "type": "entities",
+              "show_header_toggle": false,
+              "entities": [
+                {"entity": "sensor.unode_generator_poc_uptime", "name": "Uptime"},
+                {"entity": "button.unode_generator_poc_restart", "name": "Restart node"}
+              ]
+            },
+            {
+              "type": "markdown",
+              "content": "Proof-of-concept node: ESP8266 (NodeMCU) with an SW-420 vibration module, USB power bank. \"Running\" comes from vibration, so the sensor must be fixed rigidly to the generator frame."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

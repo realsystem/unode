@@ -144,6 +144,9 @@ mqtt:
   password: !env_var mqtt_password
   topic_prefix: unode/camper_01     # state topics: unode/camper_01/sensor/<name>/state
   discovery: true
+  # unique ids from the MAC, not from the entity name: ESPHome's default (ESP+type+name) collides between nodes
+  # (two nodes with "Uptime" -> HA ignores the second). Changes every unique id of this node (VERIFIED problem 2026-12-01).
+  discovery_unique_id_generator: mac
   keepalive: 15s                    # the broker marks the node offline about 1.5 x this after it disappears
   reboot_timeout: 0s                # standalone: no broker is normal, do not reboot
 
