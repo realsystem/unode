@@ -136,6 +136,11 @@ wifi:
     ssid: "UNODE-Camper"
     password: !env_var ap_password
 
+# Needed because of an ESPHome 2026.11.0 bug (found 2026-12-01 on this node, after a power cut): with web_server and a wifi `ap:` but no
+# captive_portal, stopping the hotspot once Wi-Fi connects calls WebServer::end_captive() on a null captive-DNS pointer
+# (Guru Meditation LoadProhibited, EXCVADDR 0x44) and the node reboots in a loop. Decoded with addr2line against the build's ELF.
+captive_portal:
+
 # Optional link to the home HA (design: docs/camper-solar.md, "Home Assistant link").
 # Away from home the broker is unreachable: the node keeps retrying quietly and everything else keeps working.
 mqtt:
