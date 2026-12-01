@@ -3,7 +3,7 @@
     {
       "title": "Camper",
       "path": "camper",
-      "icon": "mdi:truck-camper",
+      "icon": "mdi:caravan",
       "cards": [
         {
           "type": "horizontal-stack",
