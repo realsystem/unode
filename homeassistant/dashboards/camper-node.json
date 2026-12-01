@@ -1,0 +1,78 @@
+{
+  "title": "UNODE Camper Node",
+  "views": [
+    {
+      "title": "Node health",
+      "path": "health",
+      "icon": "mdi:access-point-network",
+      "type": "sections",
+      "max_columns": 2,
+      "sections": [
+        {
+          "type": "grid",
+          "cards": [
+            {"type": "heading", "heading": "Link", "icon": "mdi:access-point-network"},
+            {"type": "tile", "entity": "binary_sensor.unode_camper_01_node_online", "name": "Node"},
+            {
+              "type": "gauge",
+              "entity": "sensor.unode_camper_01_wifi_signal",
+              "name": "Wi-Fi signal",
+              "min": -100,
+              "max": -30,
+              "severity": {"red": -100, "yellow": -80, "green": -67}
+            },
+            {
+              "type": "entities",
+              "show_header_toggle": false,
+              "entities": [
+                {"entity": "sensor.unode_camper_01_uptime", "name": "Uptime"},
+                {"entity": "sensor.unode_camper_ip_address", "name": "IP address"},
+                {"entity": "sensor.unode_camper_wi_fi_ssid", "name": "Wi-Fi network"},
+                {"entity": "binary_sensor.unode_camper_rover_link", "name": "Solar controller link"}
+              ]
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {"type": "heading", "heading": "Camera and storage", "icon": "mdi:camera"},
+            {"type": "picture-entity", "entity": "camera.unode_camper_01_local", "show_state": false, "show_name": false},
+            {
+              "type": "entities",
+              "show_header_toggle": false,
+              "entities": [
+                {"entity": "sensor.unode_camper_camper_last_photo", "name": "Last photo"},
+                {"entity": "sensor.unode_camper_sd_card", "name": "SD card"},
+                {"entity": "sensor.unode_camper_camper_last_daily_stats", "name": "Last daily stats row"}
+              ]
+            },
+            {
+              "type": "horizontal-stack",
+              "cards": [
+                {"type": "button", "entity": "button.unode_camper_take_photo", "name": "Take photo", "icon": "mdi:camera", "show_state": false, "tap_action": {"action": "toggle"}},
+                {"type": "button", "entity": "button.unode_camper_save_stats_now", "name": "Save stats now", "icon": "mdi:content-save", "show_state": false, "tap_action": {"action": "toggle"}}
+              ]
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {"type": "heading", "heading": "Cabin", "icon": "mdi:thermometer"},
+            {
+              "type": "history-graph",
+              "title": "Last 24 h",
+              "hours_to_show": 24,
+              "entities": [
+                {"entity": "sensor.unode_camper_camper_cabin_temperature", "name": "Cabin temperature"},
+                {"entity": "sensor.unode_camper_camper_cabin_humidity", "name": "Cabin humidity"},
+                {"entity": "sensor.unode_camper_01_wifi_signal", "name": "Wi-Fi signal"}
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

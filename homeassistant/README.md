@@ -57,3 +57,13 @@ gauges, Rover values, today/total energy, 24 h history, cabin temperature and hu
 stats now buttons, and the node's Wi-Fi/IP. It uses the entity ids above. To reuse it on another HA: Settings, Dashboards, Add
 dashboard (the URL needs a hyphen), open it, three dots, Raw configuration editor, paste the file (JSON is valid YAML). A dashboard
 can also be created and filled with the websocket calls `lovelace/dashboards/create` and `lovelace/config/save`.
+
+## Camper node health dashboard
+
+`dashboards/camper-node.json` is a second dashboard (URL `/unode-camper-node`, owner's choice 2026-12-01) about the node itself, not the camper power system: online/offline, Wi-Fi signal gauge and uptime, IP and network, the solar-controller link, camera picture, SD card, last photo, Take photo / Save stats buttons and a 24 h cabin and Wi-Fi history. Same install steps as above. It works on the bench with no solar controller attached.
+
+### Known problem: duplicate ESPHome MQTT unique ids (VERIFIED 2026-12-01)
+
+ESPHome builds the MQTT discovery `unique_id` as `ESP` + type + name (for example `ESPsensoruptime`), without the node name. Two nodes that both have "Uptime", "WiFi signal", "Node status" or "Restart" therefore collide: HA registers the first node's entity and silently ignores the second's. Here the Generator POC owns those four ids, so the camper node's Uptime, WiFi signal, Node status and Restart do not exist in HA (the camper's data still arrives on `unode/camper_01/...`). The proper fix is `discovery_unique_id_generator: mac` under `mqtt:` in each node YAML; it changes every unique id of that node (HA creates new entities, old ones become orphans), so it needs a reflash and a dashboard update, and is not done yet.
+
+Workaround in use: three supplemental discovery messages published retained with their own unique ids (`unode_camper_01_node_online`, `_uptime`, `_wifi_signal`) that read the camper's existing topics (`unode/camper_01/status`, `.../sensor/uptime/state`, `.../sensor/wifi_signal/state`) and attach to the camper's device (identifiers `2462abd586ac`). They create `binary_sensor.unode_camper_01_node_online`, `sensor.unode_camper_01_uptime`, `sensor.unode_camper_01_wifi_signal`, which the node dashboard uses. If the broker loses its retained messages they must be published again.
