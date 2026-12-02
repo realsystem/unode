@@ -20,6 +20,7 @@ substitutions:
   poll_s: "10"          # seconds between Rover reads (the community project uses 30)
   timezone: America/Los_Angeles   # for the daily stats row and photo names
   scan_all: "false"    # "true": log every named Bluetooth device nearby (to find the BT-1's address)
+  log_level: DEBUG     # DIAGNOSTIC SESSION 2026-12-01 (node resets about every 5 min): set back to INFO afterwards
 
 esphome:
   name: ${name}
@@ -108,7 +109,7 @@ esp32:
       CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL: "2048"
 
 logger:
-  level: INFO
+  level: ${log_level}
 
 ota:
   - platform: esphome
@@ -326,6 +327,19 @@ interval:
           then:
             - lambda: 'id(cleared_once) = true;'
             - script.execute: clear_rover
+  # Diagnostics (serial log, tag "diag"): one line every 10 s with uptime, heap, PSRAM, Wi-Fi signal/channel/access point and MQTT state.
+  # Added to find why the node reboots about every 5 min (task watchdog) with a weak or flaky link to the broker.
+  - interval: 10s
+    then:
+      - lambda: |-
+          auto *w = wifi::global_wifi_component;
+          auto b = w->wifi_bssid();
+          ESP_LOGI("diag", "up=%lus heap=%u min=%u psram=%u wifi=%d rssi=%d ch=%d ap=%02x:%02x:%02x:%02x:%02x:%02x mqtt=%d",
+                   (unsigned long) (millis() / 1000), (unsigned) esp_get_free_heap_size(), (unsigned) esp_get_minimum_free_heap_size(),
+                   (unsigned) heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+                   (int) w->is_connected(), (int) w->wifi_rssi(), (int) w->get_wifi_channel(),
+                   b[0], b[1], b[2], b[3], b[4], b[5],
+                   (int) (mqtt::global_mqtt_client != nullptr && mqtt::global_mqtt_client->is_connected()));
   # Red LED = status: a short blink every 5 s while a Wi-Fi network is joined (the node is running normally);
   # no blink and no SOS means the node is off or hung; SOS (below) means no Wi-Fi for 45 s.
   - interval: 5s
