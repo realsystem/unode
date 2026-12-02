@@ -20,6 +20,7 @@ substitutions:
   poll_s: "10"          # seconds between Rover reads (the community project uses 30)
   timezone: America/Los_Angeles   # for the daily stats row and photo names
   scan_all: "false"    # "true": log every named Bluetooth device nearby (to find the BT-1's address)
+  mqtt_discovery: "false"   # "true" publishes the HA discovery messages at every MQTT connect: that burst resets the node (watchdog) on a lossy link
 
 esphome:
   name: ${name}
@@ -148,15 +149,17 @@ mqtt:
   username: !env_var mqtt_user
   password: !env_var mqtt_password
   topic_prefix: unode/camper_01     # state topics: unode/camper_01/sensor/<name>/state
-  discovery: true
+  # Discovery is OFF by default (see mqtt_discovery in substitutions): the retained discovery messages already on the broker keep the
+  # entities alive in HA. Set mqtt_discovery to "true" and flash once to publish them again (new HA install, broker lost its data).
+  discovery: ${mqtt_discovery}
   # unique ids from the MAC, not from the entity name: ESPHome's default (ESP+type+name) collides between nodes
   # (two nodes with "Uptime" -> HA ignores the second). Changes every unique id of this node (VERIFIED problem 2026-12-01).
   discovery_unique_id_generator: mac
-  # No log lines over MQTT. By default ESPHome publishes every log line to unode/camper_01/debug from inside the main loop,
-  # including the esp-idf MQTT task's own lines. VERIFIED on the bench 2026-12-01: with this off (and discovery off) the node
-  # stayed up 5+ min with MQTT connected; before, the task watchdog reset the chip 4-5 s after EVERY successful MQTT connect
-  # (reproduced on the morning's firmware plus only the crash fix). Which of the two changes mattered is not yet known:
-  # this build keeps discovery on and turns only the log topic off. Logs are read over serial.
+  # No log lines over MQTT (logs are read over serial). NOT the fix for the watchdog reset on its own: VERIFIED 2026-12-01 that with
+  # the log topic off and discovery ON the task watchdog still reset the chip 9 s after the MQTT connection (19:30:25 -> 19:30:34).
+  # With both off the node stayed up 5+ min with MQTT connected; before, it reset 4-9 s after EVERY successful MQTT connect
+  # (also on the morning's firmware plus only the crash fix). So the discovery burst at connect is the trigger; the root cause
+  # (probably blocking publishes over this node's lossy Wi-Fi link, 15-47 % ping loss) is not found.
   log_topic:
   keepalive: 15s                    # the broker marks the node offline about 1.5 x this after it disappears
   reboot_timeout: 0s                # standalone: no broker is normal, do not reboot
