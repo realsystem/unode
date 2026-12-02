@@ -229,7 +229,8 @@ could read and write every topic on the Pi. With an ACL it can only touch its ow
 
 ## Cabin temperature and humidity (DHT11)
 
-Implemented in `esphome/unode-camper-poc.yaml` (compiles; UNVERIFIED on hardware until wired and flashed).
+Implemented in `esphome/unode-camper-poc.yaml` (compiles; VERIFIED on the bench 2026-12-01: cabin temperature and humidity readings appeared in HA with this wiring).
+- Wiring drawing (ESP32-CAM, DHT11, 5 V supply, USB-serial adapter, flash wire): `docs/camper-wiring.svg` (PNG copy `docs/camper-wiring.png`). The pin rows follow the usual AI-Thinker layout; check them against your board's silk-screen.
 - Wiring: data to GPIO13 (free on the ESP32-CAM, not a boot-strapping pin), VCC to 3V3, GND to GND; a bare 3-pin part
   needs a 4.7-10 k pull-up from data to 3V3 (breakout boards have one).
 - HA entities (MQTT discovery): "Camper cabin temperature", "Camper cabin humidity"; read every 30 s, `expire_after: 120s`
