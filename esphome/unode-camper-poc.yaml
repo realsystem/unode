@@ -152,6 +152,12 @@ mqtt:
   # unique ids from the MAC, not from the entity name: ESPHome's default (ESP+type+name) collides between nodes
   # (two nodes with "Uptime" -> HA ignores the second). Changes every unique id of this node (VERIFIED problem 2026-12-01).
   discovery_unique_id_generator: mac
+  # No log lines over MQTT. By default ESPHome publishes every log line to unode/camper_01/debug from inside the main loop,
+  # including the esp-idf MQTT task's own lines. VERIFIED on the bench 2026-12-01: with this off (and discovery off) the node
+  # stayed up 5+ min with MQTT connected; before, the task watchdog reset the chip 4-5 s after EVERY successful MQTT connect
+  # (reproduced on the morning's firmware plus only the crash fix). Which of the two changes mattered is not yet known:
+  # this build keeps discovery on and turns only the log topic off. Logs are read over serial.
+  log_topic:
   keepalive: 15s                    # the broker marks the node offline about 1.5 x this after it disappears
   reboot_timeout: 0s                # standalone: no broker is normal, do not reboot
 
