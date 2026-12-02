@@ -21,6 +21,7 @@ substitutions:
   timezone: America/Los_Angeles   # for the daily stats row and photo names
   scan_all: "false"    # "true": log every named Bluetooth device nearby (to find the BT-1's address)
   log_level: DEBUG     # DIAGNOSTIC SESSION 2026-12-01 (node resets about every 5 min): set back to INFO afterwards
+  mqtt_discovery: "true"    # was "false" for one test (2026-12-01): turning the discovery burst off together with the MQTT log topic stopped the resets
 
 esphome:
   name: ${name}
@@ -149,10 +150,14 @@ mqtt:
   username: !env_var mqtt_user
   password: !env_var mqtt_password
   topic_prefix: unode/camper_01     # state topics: unode/camper_01/sensor/<name>/state
-  discovery: true
+  discovery: ${mqtt_discovery}
   # unique ids from the MAC, not from the entity name: ESPHome's default (ESP+type+name) collides between nodes
   # (two nodes with "Uptime" -> HA ignores the second). Changes every unique id of this node (VERIFIED problem 2026-12-01).
   discovery_unique_id_generator: mac
+  # No log lines over MQTT: ESPHome would publish the esp-idf MQTT task's own log lines (and, at DEBUG, everything) to
+  # unode/camper_01/debug from inside the loop while the MQTT task is busy or failing, which can block the main loop
+  # until the task watchdog resets the chip (suspected, 2026-12-01). Logs are read over serial.
+  log_topic:
   keepalive: 15s                    # the broker marks the node offline about 1.5 x this after it disappears
   reboot_timeout: 0s                # standalone: no broker is normal, do not reboot
 
