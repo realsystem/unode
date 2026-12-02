@@ -1,4 +1,4 @@
-﻿# UNODE camper node (iteration 2): standalone solar charger monitor, plan
+# UNODE camper node (iteration 2): standalone solar charger monitor, plan
 
 A node that lives inside a small truck camper, reads the Renogy Rover 40 charge controller over its Bluetooth
 module, and shows the data on the owner's phone **without a Raspberry Pi and without Home Assistant (HA)**.
@@ -168,6 +168,7 @@ Decided 2026-11-28 (owner), replacing a first idea (a timed boot sequence with a
 - **Rule:** join whichever of the three networks is available, highest priority first: phone hotspot (10), the camper's Starlink (5),
   home (1). Names and passwords are in the private `.env`. A network that is not in range is skipped. Away from home the broker
   is unreachable and MQTT simply waits.
+- **Status blink** (owner request 2026-12-01, VERIFIED on the bench: the owner saw it): the red LED (GPIO33) gives one short blink (100 ms) every 5 s while a Wi-Fi network is joined. No blink and no SOS means the node is off or hung. (Before this, the LED blinked once per Rover reading; that was removed so the two signals cannot be confused.)
 - **SOS:** if none of the three can be joined for 45 s, the red LED (GPIO33) sends SOS in Morse (... --- ...), repeated until a
   network is joined. After a while the node also starts its own hotspot `UNODE-Camper` (UNVERIFIED for this build).
 - **What was seen** (VERIFIED, owner and broker, 2026-11-28): the node joined the phone hotspot in 12 s (channel 4, WPA2/WPA3-PSK,

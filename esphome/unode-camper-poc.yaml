@@ -240,11 +240,12 @@ script:
           id(sd)->append_line("stats.csv", row.c_str(),
               "date,time,battery_v,soc_pct,generation_wh,consumption_wh,charge_ah,cabin_c,cabin_humidity_pct,wifi_dbm");
       - component.update: last_stats
+  # Heartbeat: one short blink of the red LED (GPIO33). Called every 5 s while Wi-Fi is connected (see the interval below).
   - id: blink
     mode: restart
     then:
       - output.turn_on: led
-      - delay: 150ms
+      - delay: 100ms
       - output.turn_off: led
 
   # SOS in Morse on the red LED (... --- ...), repeated while no Wi-Fi network can be joined.
@@ -299,7 +300,6 @@ script:
           id(last_ok_ms) = millis();
           id(have_data) = true;
           id(cleared_once) = false;
-      - script.execute: blink
 
   # Answers stopped (Rover off, out of range): show "unknown" instead of stale numbers, on the page and in HA.
   - id: clear_rover
@@ -326,6 +326,15 @@ interval:
           then:
             - lambda: 'id(cleared_once) = true;'
             - script.execute: clear_rover
+  # Red LED = status: a short blink every 5 s while a Wi-Fi network is joined (the node is running normally);
+  # no blink and no SOS means the node is off or hung; SOS (below) means no Wi-Fi for 45 s.
+  - interval: 5s
+    then:
+      - if:
+          condition:
+            wifi.connected:
+          then:
+            - script.execute: blink
   # No network of the three for 45 s: SOS on the red LED, repeated until one is joined.
   - interval: 5s
     then:
