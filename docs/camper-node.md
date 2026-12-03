@@ -1,11 +1,26 @@
-# UNODE camper node (iteration 2): standalone solar charger monitor, plan
+# UNODE camper node (iteration 2): design and status
 
-A node that lives inside a small truck camper, reads the Renogy Rover 40 charge controller over its Bluetooth
-module, and shows the data on the owner's phone **without a Raspberry Pi and without Home Assistant (HA)**.
-Later the same node takes other vehicle sensors (see "Later add-ons").
+A node that lives inside a small truck camper. Its main job is to read the Renogy Rover 40 solar charge controller over
+its Bluetooth module and show the data on the owner's phone **without a Raspberry Pi and without Home Assistant (HA)**.
+It also reports the cabin temperature and humidity (DHT11), takes photos and saves daily stats to an SD card, and reports to
+the home HA over MQTT when it is in range. Later it takes other vehicle sensors (see "Later add-ons").
+(The home's own solar system, the Enphase microinverters, is a different thing and lives in the `home_automation` repo.)
+
+## Docs for the camper node
+
+| Doc | What it covers |
+|---|---|
+| this file | design, decisions and status of the node: Rover protocol, phone interface, MQTT link, Wi-Fi, power, DHT11, SD card |
+| `docs/poc-camper.md` | bench guide: parts, wiring, build and flash (the IO0 wire), LED meanings, what a healthy log looks like, troubleshooting |
+| `docs/camper-wiring.svg` (`.png`) | wiring drawing: ESP32-CAM, DHT11, 5 V supply, USB-serial adapter, flash wire |
+| `homeassistant/README.md` | the Home Assistant side: dashboard (two views), photo camera, node-offline alerts, the unique-id problem |
+| `homeassistant/packages/camper.yaml`, `homeassistant/mosquitto/accesscontrollist.example` | HA settings and alerts; MQTT access rules for the node |
+| `android/README.md` | the phone app that finds the node and shows its status |
+| `docs/autonomy-integration.md` | how the nodes fit the Autonomy platform (independent sensors) |
 
 Claims are marked VERIFIED (owner, vendor or cited source) or UNVERIFIED (needs a test).
 Status: design decided 2026-11-28. Bench firmware `esphome/unode-camper-poc.yaml` (+ `unode_camper_rover.h`) written.
+Bench state as of 2026-12-02 (crash and watchdog fixes, the open Wi-Fi link problem): see `docs/poc-camper.md`, "Known problems".
 The board is an ESP32-CAM (camera unused); the owner chose it over ESP8266 + CC2541 (see "Why ESP32").
 Bench so far (2026-11-28, VERIFIED): the config compiles with ESPHome 2026.11.0 (ESP-IDF, 66 % of flash), the CRC routine
 reproduces the known request bytes `FF 03 01 00 00 22 D1 F1`, the flashed node boots, joins Wi-Fi and serves its web page and
