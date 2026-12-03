@@ -1,4 +1,4 @@
-# UNODE camper node POC: Renogy Rover 40 monitor over its BT-1 Bluetooth module (design: docs/camper-solar.md)
+# UNODE camper node POC: Renogy Rover 40 monitor over its BT-1 Bluetooth module (design: docs/camper-node.md)
 # Hardware: ESP32-CAM (AI-Thinker), camera unused. USB 5 V for the bench; later camper 12 V -> fuse -> 5 V buck.
 # Standalone: no HA, no Pi. Phone browser opens http://unode-camper-01.local (or the hotspot address).
 # Status: UNVERIFIED until the bench test against the real Rover (see "Steps" in the design doc).
@@ -7,7 +7,7 @@
 # tools/camper-build.py fills from one private .env file: wifi_ssid, wifi_password, starlink_ca_ssid,
 # starlink_ca_password, phone_ap_ssid, phone_ap_password, ap_password, ota_password, web_user, web_password,
 # rover_mac (Bluetooth address of the BT-1), mqtt_broker, mqtt_user, mqtt_password.
-# Build and flash with: python tools/camper-build.py compile|upload|run   (see docs/camper-solar.md).
+# Build and flash with: python tools/camper-build.py compile|upload|run   (see docs/camper-node.md).
 #
 # Finding the BT-1: power the Rover, flash with rover_mac set to 00:00:00:00:00:01, watch the log. A line
 # "Renogy BT module: <address>" shows its address; put it in the .env file as rover_mac and reflash.
@@ -142,7 +142,7 @@ wifi:
 # (Guru Meditation LoadProhibited, EXCVADDR 0x44) and the node reboots in a loop. Decoded with addr2line against the build's ELF.
 captive_portal:
 
-# Optional link to the home HA (design: docs/camper-solar.md, "Home Assistant link").
+# Optional link to the home HA (design: docs/camper-node.md, "Home Assistant link").
 # Away from home the broker is unreachable: the node keeps retrying quietly and everything else keeps working.
 mqtt:
   broker: !env_var mqtt_broker

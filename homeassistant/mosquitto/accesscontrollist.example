@@ -2,7 +2,7 @@
 # Copy to /share/mosquitto/accesscontrollist on the Pi (SMB share "share", folder mosquitto) and also create
 # /share/mosquitto/acl.conf containing exactly one line:   acl_file /share/mosquitto/accesscontrollist
 # Then set in the app configuration:  customize: { active: true, folder: mosquitto }  and restart the app.
-# Steps and tests: docs/camper-solar.md, "MQTT access control".
+# Steps and tests: docs/camper-node.md, "MQTT access control".
 #
 # WARNING: once an ACL file is active, EVERY MQTT user that is not listed here gets no access at all.
 # List every client you have (Home Assistant itself, the app, the generator node, Zigbee2MQTT, Tasmota, ...) before you restart.

@@ -17,6 +17,7 @@
 - `examples/` — standalone Arduino bench sketches; not node firmware.
 - `android/` — UNODE Monitor, the native Android phone app (Kotlin, Compose): finds a node by mDNS/network scan, checks its `/status`, shows status and IP. Build: `cd android; gradlew.bat assembleRelease testDebugUnitTest` (JDK 17+, Android SDK 37.2; see android/README.md). The release APK is copied to `C:\shared\UNODEMonitor-release.apk`.
 - `homeassistant/` — HA side, separate from the firmware and reusable on any HA: blueprints (generic alerts), packages (one per node type), mosquitto ACL example. See homeassistant/README.md.
+- `docs/` — design and bench docs per node: `camper-node.md` (camper design and status), `poc-camper.md` (camper bench guide), `generator-node.md` (generator design, iteration 1 POC and iteration 2 battery node), `poc-generator.md` (generator POC setup guide), `snode-compat.md`, `autonomy-integration.md`, `vision-addon.md`, `camper-wiring.svg`.
 - `tools/camper-build.py` — builds/flashes the camper node with secrets from one private .env (not secrets.yaml).
 - Data flow: node → trailer Wi-Fi (2.4 GHz) → MQTT (Mosquitto add-on on the HA Pi) → HA entities via MQTT discovery. HA does all logging and alerting.
 - Iteration 2 radio (owner): ESP-NOW to the shared SNODE receiver at the trailer (channel follow), which forwards to HA as `esphome.unode_report`. LoRa/Meshtastic is deferred until the first SNODE/UNODE versions are field-tested.
@@ -29,7 +30,7 @@
 - Node IDs follow `unode_<purpose>_<nn>` (e.g. `unode_gen_01`, `unode_pump_01`).
 - Stay compatible with SNODE (https://github.com/realsystem/snode): reserved ESP-NOW packet types 0x10-0x1F / 0x90-0x9F and HA event `esphome.unode_report`. Contract: docs/snode-compat.md (reference copy in the SNODE repo); change both together.
 - Autonomy (https://github.com/realsystem/autonomy): UNODE stays independent, a sensor behind the HA adapter; nodes never sign or act on their own. Readings are fresh or marked unavailable. Contract: docs/autonomy-integration.md (SNODE copy: `docs/12-autonomy-integration.md`).
-- Use MQTT, not the ESPHome native API (nodes may sleep; broker LWT gives the offline alert). Exception: the camper node (docs/camper-solar.md) is standalone, always on, powered from the camper 12 V, and serves its own phone interface; MQTT to HA is optional there.
+- Use MQTT, not the ESPHome native API (nodes may sleep; broker LWT gives the offline alert). Exception: the camper node (docs/camper-node.md) is standalone, always on, powered from the camper 12 V, and serves its own phone interface; MQTT to HA is optional there.
 - Keep HA-facing entity names stable (automations depend on them): "Generator running", "Generator run hours", "Node status".
 - Persisted counters: `globals` with `restore_value` + `preferences: flash_write_interval: 10min` (flash wear).
 - Tunables go in `substitutions` (e.g. `run_threshold`), set from field data.

@@ -1,4 +1,4 @@
-# HA settings and alerts of the UNODE camper node (design: docs/camper-solar.md, "Home Assistant link").
+# HA settings and alerts of the UNODE camper node (design: docs/camper-node.md, "Home Assistant link").
 # Entities come from the node's MQTT discovery; this package only adds two helpers and two alerts, built from the
 # reusable blueprints in ../blueprints/automation/unode/. Install: homeassistant/README.md.
 # Status: UNVERIFIED until loaded in HA.
