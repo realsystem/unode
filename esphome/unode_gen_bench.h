@@ -31,6 +31,13 @@ static uint32_t level_since = 0;
 static bool reported = false;
 static esp_sleep_wakeup_cause_t cause = ESP_SLEEP_WAKEUP_UNDEFINED;
 static bool guard_active = false;
+// Latest REPORT, for the Home Assistant variant (unode-gen-c3-bench-ha.yaml) to publish once per wake.
+static bool report_new = false;
+static int rep_level = 0;
+static float rep_starter = NAN;
+static const char *rep_cause = "";
+static uint32_t rep_boot = 0;
+static uint32_t rep_t = 0;
 
 static uint32_t now_s() { return (uint32_t) time(nullptr); }
 
@@ -74,7 +81,9 @@ inline void begin(int flap_n, int flap_window_s) {
 }
 
 // Call every 100 ms with the ADC pin volts (GPIO4) and the divider ratio (pin volts / battery volts).
-inline void step(float adc_pin_v, float div_ratio, uint32_t awake_ms, uint32_t heartbeat_s, uint32_t debounce_ms) {
+// hold = true keeps the board awake (the HA variant uses it until the report is published or a time limit passes).
+inline void step(float adc_pin_v, float div_ratio, uint32_t awake_ms, uint32_t heartbeat_s, uint32_t debounce_ms,
+                 bool hold = false) {
   uint32_t t = millis() - t_boot;
   int level = gpio_get_level(SENSE_PIN);
   if (level != last_level) {
@@ -87,12 +96,18 @@ inline void step(float adc_pin_v, float div_ratio, uint32_t awake_ms, uint32_t h
   if (stable && !reported && t >= 2500) {
     reported = true;
     float starter = div_ratio > 0 ? adc_pin_v / div_ratio : NAN;
+    report_new = true;
+    rep_level = level;
+    rep_starter = starter;
+    rep_cause = cause_name(cause);
+    rep_boot = boots;
+    rep_t = t;
     ESP_LOGI(TAG,
              "REPORT boot=%u cause=%s now=%us pin=%s(%s) adc_pin=%.3fV starter=%.2fV guard=%s edges_in_rtc=%u",
              (unsigned) boots, cause_name(cause), (unsigned) now_s(), level ? "HIGH" : "LOW",
              level ? "running" : "stopped", adc_pin_v, starter, guard_active ? "ON" : "off", (unsigned) edge_n);
   }
-  if (!(stable && reported && t >= awake_ms)) return;
+  if (!(stable && reported && t >= awake_ms) || hold) return;
 
   // Time to sleep. Arm the opposite level, then check the pin again.
   uint32_t now = now_s();

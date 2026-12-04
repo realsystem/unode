@@ -54,6 +54,12 @@ level, and deep-sleeps. It also does the B2 re-check and the B5 flap guard. Buil
 `python -m esphome upload unode-gen-c3-bench.yaml --device COMx` from `esphome/` (the ESPHome venv). Bench timings: awake 8 s,
 heartbeat 120 s, flap guard at 6 pin wakes in 600 s (substitutions at the top of the YAML).
 
+Home Assistant variant (bench only, USB powered): `esphome/unode-gen-c3-bench-ha.yaml` does the same and also joins Wi-Fi on each
+wake and publishes over MQTT (secrets from `esphome/secrets.yaml`). HA shows the device `unode-gen-bench` with "5V present",
+"Starter battery", "Wake cause" and "Boot count". It has no availability topic (the node sleeps), so read "last updated" in HA.
+The real node uses ESP-NOW, not Wi-Fi: Wi-Fi per wake costs too much energy for 3 AA cells. Checked: it connected, published, and
+HA showed the values after a power-on wake and a timer wake (the pin was not wired, so 5V present = off).
+
 Checked so far (UNVERIFIED for everything else): it compiles, flashes to the XIAO ESP32C3, wakes on the 120 s timer, keeps its
 boot counter across deep sleep, and sleeps again. Not yet checked: any pin wake (nothing was wired). The USB serial port
 disappears while the board sleeps, so use a reader that reconnects (the line is only printed while awake). With nothing on D2 the
