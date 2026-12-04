@@ -77,7 +77,15 @@ espnow:
                  (unsigned) rx::r.run_s, (unsigned) rx::r.runs, rx::r.rssi, (unsigned) rx::r.ch,
                  rx::r.resent ? " (resent)" : "", rx::duplicate ? " (duplicate)" : "");
         auto t = id(sntp_time).now();
-        if (t.is_valid()) rx::make_reply((uint32_t) t.timestamp, ${gen_heartbeat_s});
+        if (t.is_valid()) {
+          rx::make_reply((uint32_t) t.timestamp, ${gen_heartbeat_s});
+          time_t ts = (time_t) t.timestamp;
+          struct tm g;
+          gmtime_r(&ts, &g);
+          char tb[24];
+          strftime(tb, sizeof tb, "%Y-%m-%dT%H:%M:%SZ", &g);
+          id(last_report).publish_state(tb);
+        }
         else ESP_LOGW("rx", "no UTC time yet: no reply, the node keeps its own schedule");
         if (id(mqtt_client).is_connected()) rx::publish_states(id(mqtt_client));
         else ESP_LOGW("rx", "MQTT is not connected: report not published");
@@ -104,28 +112,38 @@ interval:
                    id(mqtt_client).is_connected() ? "up" : "DOWN", id(sntp_time).now().is_valid() ? "valid" : "NOT SET",
                    (unsigned) rx::total, (unsigned) rx::rejected);
 
+# Entities of the receiver itself ("UNODE receiver" device in HA): Status is the up-and-running indicator (broker last-will:
+# connected, or unavailable when the receiver is off the network). "Last report" shows when a node report last arrived.
+binary_sensor:
+  - platform: status
+    name: "Status"
+
 sensor:
   - platform: template
     name: "Reports received"
     accuracy_decimals: 0
     lambda: 'return rx::total;'
     update_interval: 60s
-    entity_category: diagnostic
+    state_class: total_increasing
   - platform: template
     name: "Packets rejected"
     accuracy_decimals: 0
     lambda: 'return rx::rejected;'
     update_interval: 60s
-    entity_category: diagnostic
+    state_class: total_increasing
   - platform: wifi_signal
-    name: "Receiver Wi-Fi signal"
+    name: "Wi-Fi signal"
     update_interval: 60s
   - platform: uptime
-    name: "Receiver uptime"
+    name: "Uptime"
 
 text_sensor:
   - platform: wifi_info
     mac_address:
-      name: "Receiver MAC"
+      name: "MAC address"
     ip_address:
-      name: "Receiver IP"
+      name: "IP address"
+  - platform: template
+    id: last_report
+    name: "Last report"
+    device_class: timestamp

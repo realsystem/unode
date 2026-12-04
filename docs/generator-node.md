@@ -19,7 +19,7 @@ not been field-tested. Iteration 2 (battery only, deep sleep, ESP-NOW) is design
 | `esphome/unode-gen-poc.yaml` | iteration 1 firmware (ESP8266) |
 | `docs/snode-compat.md` | the SNODE contract: packet types `0x10-0x1F` / `0x90-0x9F`, event `esphome.unode_report`, power terms, what is reused from SNODE |
 | `docs/autonomy-integration.md` | what the Autonomy platform may read from the node (allowlist, fresh-or-invalid rule) |
-| `homeassistant/README.md`, `homeassistant/dashboards/generator.json` | the Home Assistant side and the `/unode-generator` dashboard; blueprints `binary_off_for` and `sensor_low` |
+| `homeassistant/README.md`, `homeassistant/dashboards/unode.json` | the Home Assistant side and the `/unode-hub` UNODE dashboard (receiver and generator node); blueprints `binary_off_for` and `sensor_low` |
 
 ## 1. Rules this node follows (VERIFIED, owner decisions and repo conventions)
 
@@ -43,7 +43,7 @@ not been field-tested. Iteration 2 (battery only, deep sleep, ESP-NOW) is design
 | Run hours | minutes counted while running, persisted in flash (written at most every 10 min); survives reboots |
 | Transport | Wi-Fi + MQTT to the Mosquitto broker on the Home Assistant Pi, discovery on, broker last-will gives "Node status" |
 | HA entities | Vibration pulses per minute, Vibration raw, Generator running, Generator run hours, WiFi signal, Uptime, Node status, Restart (device "UNODE Generator POC") |
-| Dashboard | `/unode-generator`; all entities currently show unavailable because the node is powered off |
+| Dashboard | the iteration 1 entities were removed from the owner's HA on 2026-12-04; the generator now appears in the UNODE dashboard `/unode-hub` (`homeassistant/dashboards/unode.json`) |
 | Known gaps | thresholds and alert delays UNVERIFIED (no field run yet); the entity unique ids are still the old ESPHome style (`ESP` + type + name), which collided with the camper node: convert with `discovery_unique_id_generator: mac` (and remove the old registry entries first) when the node is next flashed; the optional 5 V sense block in the YAML is commented out |
 
 ## 3. Requirements for iteration 2
