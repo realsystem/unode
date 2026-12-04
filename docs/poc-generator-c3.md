@@ -30,6 +30,7 @@ on the generator is modified (repo rule).
 | A6 | **Starter battery:** where is the sense point (SAE connector or terminals)? Meter it engine off, cranking, and running | rest volts, lowest volts during crank, charging volts running; photo of the connector | sets the divider range and where the fuse goes (sense only, never a power source) |
 | A7 | **Stopwatch a real run** | start and stop times, typical run length, runs per day | feeds the budget (8 wakes a day assumed) and the long-run alert (decision 8) |
 | A8 | Pick the **box spot**: off the ground, away from the muffler; measure the distance to the trailer receiver and note walls | metres, line of sight | ESP-NOW range was proven only to about 20 m on the bench |
+| A9 | **Optional, with a SW-420 module:** tape it where the box will go, power it from the USB port (VCC on +5 V, GND on GND), meter its DO pin | DO volts with the engine off, idling, running; whether it toggles or stays steady | shows whether the cross-check is useful at that spot (the module has a sensitivity pot) |
 
 If A1 shows the USB port is **always** live, stop and report it: the wake design needs another signal (a vibration cross-check,
 decision 4, or an AC-sense circuit).
@@ -46,7 +47,7 @@ Parts and wiring (drawing `docs/generator-bench.svg`):
 | 390 kΩ and 100 kΩ resistors, a 9-12 V source | optional, for the starter-battery ADC test: always-on divider to D2 / GPIO4, no N-FET yet |
 | Multimeter | to compare volts with the ADC readings |
 
-Not needed yet: P-FET, the N-FETs, fuse, TVS, the pack divider, the batteries. They matter only for the battery-life test (Part C).
+Optional, only for the vibration cross-check: SW-420 module with VCC on the charger's 5 V and DO through 220 kΩ / 330 kΩ to D5 / GPIO7 (docs/generator-wiring.svg). Not needed yet: P-FET, the N-FETs, fuse, TVS, the pack divider, the batteries. They matter only for the battery-life test (Part C).
 
 Firmware needed (to write; UNVERIFIED): a small test program that prints the wake reason and the level of GPIO3 (and the ADC reading
 of GPIO4) on each wake, arms the opposite edge, and deep-sleeps. Until it exists you cannot run B1-B4.
