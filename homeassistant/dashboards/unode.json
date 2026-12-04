@@ -1,0 +1,141 @@
+{
+  "title": "UNODE",
+  "views": [
+    {
+      "title": "UNODE",
+      "path": "unode",
+      "icon": "mdi:access-point-network",
+      "type": "sections",
+      "max_columns": 2,
+      "sections": [
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "UNODE receiver",
+              "icon": "mdi:router-wireless"
+            },
+            {
+              "type": "tile",
+              "entity": "binary_sensor.unode_receiver_status",
+              "name": "Receiver",
+              "state_content": [
+                "state",
+                "last_changed"
+              ],
+              "vertical": false,
+              "icon": "mdi:router-wireless"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.unode_receiver_last_report",
+              "name": "Last node report",
+              "icon": "mdi:clock-check-outline"
+            },
+            {
+              "type": "entities",
+              "entities": [
+                {
+                  "entity": "sensor.unode_receiver_reports_received",
+                  "name": "Reports received"
+                },
+                {
+                  "entity": "sensor.unode_receiver_packets_rejected",
+                  "name": "Packets rejected"
+                },
+                {
+                  "entity": "sensor.unode_receiver_wi_fi_signal",
+                  "name": "Wi-Fi signal"
+                },
+                {
+                  "entity": "sensor.unode_receiver_uptime",
+                  "name": "Uptime"
+                },
+                {
+                  "entity": "sensor.unode_receiver_ip_address",
+                  "name": "IP address"
+                },
+                {
+                  "entity": "sensor.unode_receiver_mac_address",
+                  "name": "MAC address"
+                }
+              ]
+            },
+            {
+              "type": "history-graph",
+              "title": "Receiver (24 h)",
+              "hours_to_show": 24,
+              "entities": [
+                "binary_sensor.unode_receiver_status",
+                "sensor.unode_receiver_wi_fi_signal"
+              ]
+            },
+            {
+              "type": "markdown",
+              "content": "**Receiver** shows *Connected* while it is on the Wi-Fi and the MQTT broker. If it is off, the tile turns *Unavailable* and a push is sent after 2 minutes. It forwards the reports of the UNODE nodes (ESP-NOW) to Home Assistant."
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Generator node (unode_gen_01)",
+              "icon": "mdi:engine"
+            },
+            {
+              "type": "tile",
+              "entity": "binary_sensor.unode_gen_01_running",
+              "name": "Generator running"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.unode_gen_01_starter_battery",
+              "name": "Starter battery"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.battery_unode_gen_01",
+              "name": "Node battery"
+            },
+            {
+              "type": "entities",
+              "entities": [
+                {
+                  "entity": "sensor.unode_gen_01_wake",
+                  "name": "Last wake"
+                },
+                {
+                  "entity": "sensor.unode_gen_01_runs",
+                  "name": "Runs counted"
+                },
+                {
+                  "entity": "sensor.unode_gen_01_run_total",
+                  "name": "Run time (node total)"
+                },
+                {
+                  "entity": "sensor.unode_gen_01_rssi",
+                  "name": "Link signal"
+                },
+                {
+                  "entity": "sensor.unode_gen_01_channel",
+                  "name": "Radio channel"
+                },
+                {
+                  "entity": "sensor.unode_gen_01_seq",
+                  "name": "Report number"
+                }
+              ]
+            },
+            {
+              "type": "markdown",
+              "content": "The generator node sleeps and reports on a 5 V change and on a heartbeat. Each value shows *unavailable* until its first report arrives, and again if no report arrives for 6.5 hours."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

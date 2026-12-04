@@ -7,8 +7,12 @@ Claims are marked **VERIFIED** (owner, a bench test, or a cited source) or **UNV
 Everything in sections 4 to 13 that is not an owner decision is a **proposal** and therefore UNVERIFIED until the tests in section 13 pass.
 Site details (location, visit dates) are deliberately not written in this repo.
 
-Status (2026-12-02): iteration 1 (ESP8266 POC on USB power) is built and its Home Assistant side exists, but the node is powered off and has
-not been field-tested. Iteration 2 (battery only, deep sleep, ESP-NOW) is designed here; no hardware has been built.
+Status (2026-12-04): iteration 1 (ESP8266 POC on USB power) was built and tested on the bench; its Home Assistant entities were removed on
+2026-12-04 and the node is kept as a spare. Iteration 2 (battery only, deep sleep, ESP-NOW) now has **firmware on a bench XIAO ESP32C3**
+(`esphome/unode-gen-c3.yaml`) and a **receiver** (`esphome/unode-receiver.yaml`, `docs/receiver.md`). On the desk, powered by USB with no
+dividers wired: the node wakes on its timer, sends report `0x10`, the receiver acknowledges it and replies `0x90`, the node's clock is set,
+and the values appear in Home Assistant (VERIFIED, bench, 2026-12-04). Not yet verified: the 5 V pin wake, the flap guard, the run counters
+on a real start and stop, the starter and pack readings, battery life, and anything in the field. See "Verified so far" in section 13.
 
 ## Docs for the generator node
 
@@ -17,9 +21,13 @@ not been field-tested. Iteration 2 (battery only, deep sleep, ESP-NOW) is design
 | this file | the design: requirements, signals, hardware, power budget, firmware logic, packets, Home Assistant mapping, tests, open decisions |
 | `docs/poc-generator.md` | iteration 1 setup guide: wiring, flashing, calibration, alerts |
 | `esphome/unode-gen-poc.yaml` | iteration 1 firmware (ESP8266) |
+| `esphome/unode-gen-c3.yaml`, `esphome/unode_gen_node.h` | iteration 2 firmware (ESP32-C3, deep sleep, ESP-NOW); bench timings are set with `-s` on the command line |
+| `esphome/unode-gen-c3-bench.yaml`, `esphome/unode-gen-c3-bench-ha.yaml` | Part B wake-logic test firmware (USB log; and the same with Wi-Fi/MQTT to HA) |
+| `docs/receiver.md` | the UNODE receiver (ESP32-C3): what it does, how to build it, what is verified |
+| `docs/network.svg` | picture of the verified path: generator node, ESP-NOW, receiver, MQTT, Home Assistant |
 | `docs/snode-compat.md` | the SNODE contract: packet types `0x10-0x1F` / `0x90-0x9F`, event `esphome.unode_report`, power terms, what is reused from SNODE |
 | `docs/autonomy-integration.md` | what the Autonomy platform may read from the node (allowlist, fresh-or-invalid rule) |
-| `homeassistant/README.md`, `homeassistant/dashboards/generator.json` | the Home Assistant side and the `/unode-generator` dashboard; blueprints `binary_off_for` and `sensor_low` |
+| `homeassistant/README.md`, `homeassistant/dashboards/unode.json` | the Home Assistant side and the `/unode-hub` UNODE dashboard (receiver and generator node); blueprints `binary_off_for` and `sensor_low` |
 
 ## 1. Rules this node follows (VERIFIED, owner decisions and repo conventions)
 
@@ -43,7 +51,7 @@ not been field-tested. Iteration 2 (battery only, deep sleep, ESP-NOW) is design
 | Run hours | minutes counted while running, persisted in flash (written at most every 10 min); survives reboots |
 | Transport | Wi-Fi + MQTT to the Mosquitto broker on the Home Assistant Pi, discovery on, broker last-will gives "Node status" |
 | HA entities | Vibration pulses per minute, Vibration raw, Generator running, Generator run hours, WiFi signal, Uptime, Node status, Restart (device "UNODE Generator POC") |
-| Dashboard | `/unode-generator`; all entities currently show unavailable because the node is powered off |
+| Dashboard | the iteration 1 entities were removed from the owner's HA on 2026-12-04; the generator now appears in the UNODE dashboard `/unode-hub` (`homeassistant/dashboards/unode.json`) |
 | Known gaps | thresholds and alert delays UNVERIFIED (no field run yet); the entity unique ids are still the old ESPHome style (`ESP` + type + name), which collided with the camper node: convert with `discovery_unique_id_generator: mac` (and remove the old registry entries first) when the node is next flashed; the optional 5 V sense block in the YAML is commented out |
 
 ## 3. Requirements for iteration 2
@@ -158,11 +166,16 @@ Generator report, node to receiver, type `0x10`, little-endian:
 | 20-23 | start time of the current or last run (UTC epoch, 0 = none) |
 | 24-25 | number of runs counted |
 
-Receiver reply type `0x90`: UTC now (4 bytes) and next heartbeat UTC (4 bytes). The receiver firmware needs the UNODE handling that `docs/snode-compat.md` says does not exist yet (one receiver firmware for both projects). ESP-NOW range: reliable to about 20 m through walls and a yard, edge about -93 dBm (SNODE bench, VERIFIED); the walk test at the generator spot is still to do. An ESP32 sender is required (an ESP8266 sender's unicast was never acknowledged on the SNODE bench, cause not found).
+Receiver reply type `0x90`, 12 bytes, little-endian: `[0x90, version 1, 'G', node number, UTC now (4 bytes), next heartbeat UTC (4 bytes)]` (written 2026-12-04, as built; the same text is in `docs/snode-compat.md`). The reply is sent as a broadcast, like the SNODE reply `0x81`; the node accepts it only when the purpose and node number match. The UNODE receiver (`docs/receiver.md`) handles `0x10` and `0x90` only; the SNODE packets `0x01` and `0x02` are still handled by the separate SNODE receiver POC, so for now there are two receiver firmwares, not one (merging them is open). ESP-NOW range: reliable to about 20 m through walls and a yard, edge about -93 dBm (SNODE bench, VERIFIED); the walk test at the generator spot is still to do. An ESP32 sender is required (an ESP8266 sender's unicast was never acknowledged on the SNODE bench, cause not found).
 
 ## 10. Home Assistant side (proposal)
 
-The receiver turns each packet into the event `esphome.unode_report` with: node id `unode_gen_01`, seq, flags, channel, `pack_mv`, `starter_mv`, `run_s`, `start_epoch`, `runs`, rssi. A package in `homeassistant/packages/generator.yaml` (to write) builds the entities:
+**As built (bench, 2026-12-04):** the owner's HA uses MQTT and not the ESPHome native API, so the receiver does not send the HA event `esphome.unode_report`. It publishes over MQTT instead:
+- `unode/gen_01/report`: the full report as JSON (`seq`, `flags`, `running`, `resent`, `node_epoch`, `start_epoch`, `run_s`, `runs`, `pack_mv`, `starter_mv`, `channel`, `rssi`, `duplicate`), not retained. This is what the run-hours automation will read (decision 2: HA stamps the events).
+- MQTT discovery creates a separate HA device "UNODE Generator 01" with these entities, which expire after 6.5 h (fresh or unavailable): `binary_sensor.unode_gen_01_running` ("Generator running"), `sensor.unode_gen_01_starter_battery`, `sensor.battery_unode_gen_01` (node pack), `sensor.unode_gen_01_run_total` (node total, a cross-check), `sensor.unode_gen_01_runs`, and diagnostics: last wake, link signal, radio channel, report number. A resent report (flag bit 1) updates only the JSON topic, never the entities, so an old state cannot look current.
+- Not built yet: "Generator run hours" (the HA package), "Node status"/`online_unode_gen_01`, the alerts below. The names in the table keep the design intent; the as-built entity ids are the ones above.
+
+The original design, kept for reference: the receiver turns each packet into the event `esphome.unode_report` with: node id `unode_gen_01`, seq, flags, channel, `pack_mv`, `starter_mv`, `run_s`, `start_epoch`, `runs`, rssi. A package in `homeassistant/packages/generator.yaml` (to write) builds the entities:
 
 | Entity | From |
 |---|---|
@@ -219,6 +232,14 @@ Step-by-step bench guide, split into what can be done now at the generator with 
 | G8 | Time: node clock drift over 24 h; run length on a real generator run vs a stopwatch | HA-derived hours within a minute per hour of run time |
 | G9 | Cold test in a freezer (-20 °C or lower) with the real pack | no resets, voltage reads sane |
 | G10 | Field: walk test at the generator spot, then a full run with start, stop and a heartbeat | link margin and entities correct |
+
+**Verified so far (bench, USB powered, 2026-12-04; nothing in the field):**
+- G6, partly: with no receiver the node scans channels 1-11, stores the report (backlog up to 8) and sleeps; with the receiver on, reports arrive (about -21 to -30 dBm on the desk), the receiver replies `0x90`, the node sets its clock (the report's time field is valid and its "time invalid" flag clears), and the entities in HA update. Not yet seen: the backlog being resent after the receiver comes back, the channel changing after a router channel change, a cold start timed against the 25 s watchdog.
+- G7, partly: the entities exist in HA, show "unavailable" until the first report, and carry the 6.5 h expiry in their discovery message; the expiry itself and the alerts were not exercised.
+- Receiver restart and the "UNODE receiver" Status entity (up/unavailable) were exercised; the offline push (2 minutes) was applied to HA but not triggered.
+- G2, G3, G4, G5, G8, G9, G10: not run. The 5 V pin wake, the 2 s debounce, the flap guard and the run counters need the wiring in `docs/generator-bench.svg`.
+
+**Two bench findings worth remembering:** (1) the first receiver build cut the JSON report topic at 159 characters (a buffer 160 bytes long); fixed with a 320-byte buffer. (2) With the bench timers the node scans every channel on each wake while no receiver answers, so it stays awake for many seconds (estimated 15 to 20 s, not measured): fine on USB, not for batteries (the real design stores the channel and skips the scan once a receiver acknowledges).
 
 ## 14. Open decisions for the owner
 

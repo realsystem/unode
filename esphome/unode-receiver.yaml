@@ -1,0 +1,149 @@
+# UNODE receiver (ESP32-C3): ESP-NOW from the UNODE nodes -> Home Assistant over Wi-Fi + MQTT.
+# Always powered (USB 5 V) in the trailer. Joins the site Wi-Fi, so ESP-NOW runs on the router's channel; nodes find it by
+# channel follow (SNODE design log D30/D31). Designs: docs/generator-node.md sections 8-10, docs/boards.md, docs/snode-compat.md.
+# What it does now (generator node only; the pump report 0x11 and the SNODE packets are not handled here):
+#   - accepts report 0x10 (exactly 26 bytes, version 1, from the listed node MAC)
+#   - replies with 0x90: UTC now and the next heartbeat (so the node sets its clock)
+#   - publishes MQTT: the full report as JSON (unode/gen_01/report) and HA discovery for a device "UNODE Generator 01"
+#     (Generator running, Generator starter battery, Generator node battery = battery_unode_gen_01, run time, runs, link, ...)
+# Entities expire after expire_s (default 6.5 h = heartbeat + margin): fresh or unavailable (Autonomy rule).
+# Not here yet (UNVERIFIED / to do): run hours from the HA event stamps (HA package), the SNODE packets 0x01/0x02, encryption.
+# Secrets: esphome/secrets.yaml (git-ignored): wifi_ssid, wifi_password, ota_password, mqtt_broker, mqtt_user, mqtt_password.
+# Build and flash (from esphome/): python -m esphome compile|upload unode-receiver.yaml --device COMx   (later: over Wi-Fi, OTA)
+# Receiver MAC for the node's `receiver_mac`: shown in the boot log and as the "Receiver MAC" entity.
+
+substitutions:
+  name: unode-rx-01
+  gen_mac: "B8:1F:3F:2C:2F:E4"   # the generator node's Wi-Fi STA MAC (node list: others are dropped)
+  gen_node: "1"                   # unode_gen_<gen_node>
+  gen_heartbeat_s: "21600"        # next heartbeat sent in the reply (6 h); the node uses the shorter of this and its own timer
+  expire_s: "23400"               # entities become unavailable after this long without a report (6.5 h)
+
+esphome:
+  name: ${name}
+  friendly_name: UNODE receiver
+  includes:
+    - unode_rx.h
+  on_boot:
+    priority: -100
+    then:
+      - lambda: 'rx::set_allowed("${gen_mac}", ${gen_node});'
+
+esp32:
+  board: seeed_xiao_esp32c3
+  framework:
+    type: esp-idf
+
+logger:
+  level: INFO
+  hardware_uart: USB_SERIAL_JTAG
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  power_save_mode: none         # stay listening
+
+time:
+  - platform: sntp
+    id: sntp_time               # UTC for the node reply; once set, the clock keeps running when the internet sleeps
+
+# MQTT, not the native API (UNODE rule). Birth/will: "<name>/status" online/offline; the generator entities depend on it.
+mqtt:
+  id: mqtt_client
+  broker: !secret mqtt_broker
+  username: !secret mqtt_user
+  password: !secret mqtt_password
+  discovery: true
+  on_connect:
+    - lambda: 'rx::disc_restart();'
+  on_message:
+    - topic: homeassistant/status        # HA restarted: send the discovery messages again
+      payload: online
+      then:
+        - lambda: 'rx::disc_restart();'
+
+espnow:
+  auto_add_peer: true
+  on_receive:
+    - lambda: |-
+        if (!rx::handle(info.src_addr, data, size, (int) info.rx_ctrl->rssi)) return;
+        ESP_LOGI("rx", "report seq=%u flags=0x%02X 5V=%s starter=%dmV pack=%dmV run=%us runs=%u rssi=%d ch=%u%s%s",
+                 (unsigned) rx::r.seq, (unsigned) rx::r.flags, (rx::r.flags & 0x04) ? "present" : "absent",
+                 rx::r.starter_mv == 0xFFFF ? -1 : (int) rx::r.starter_mv, rx::r.pack_mv ? (int) rx::r.pack_mv : -1,
+                 (unsigned) rx::r.run_s, (unsigned) rx::r.runs, rx::r.rssi, (unsigned) rx::r.ch,
+                 rx::r.resent ? " (resent)" : "", rx::duplicate ? " (duplicate)" : "");
+        auto t = id(sntp_time).now();
+        if (t.is_valid()) {
+          rx::make_reply((uint32_t) t.timestamp, ${gen_heartbeat_s});
+          time_t ts = (time_t) t.timestamp;
+          struct tm g;
+          gmtime_r(&ts, &g);
+          char tb[24];
+          strftime(tb, sizeof tb, "%Y-%m-%dT%H:%M:%SZ", &g);
+          id(last_report).publish_state(tb);
+        }
+        else ESP_LOGW("rx", "no UTC time yet: no reply, the node keeps its own schedule");
+        if (id(mqtt_client).is_connected()) rx::publish_states(id(mqtt_client));
+        else ESP_LOGW("rx", "MQTT is not connected: report not published");
+    - if:
+        condition:
+          lambda: 'return rx::have_reply;'
+        then:
+          - espnow.broadcast:
+              data: !lambda 'return rx::reply;'
+              continue_on_error: true
+
+# Discovery for the generator device: one message every 300 ms after each MQTT connect (see unode_rx.h).
+interval:
+  - interval: 300ms
+    then:
+      - lambda: |-
+          if (id(mqtt_client).is_connected()) rx::disc_step(id(mqtt_client), ${expire_s}, "${name}/status");
+
+# One status line every 30 s on the USB log (bench help: shows that Wi-Fi, MQTT and the clock are up).
+  - interval: 30s
+    then:
+      - lambda: |-
+          ESP_LOGI("rx", "status: wifi=%s mqtt=%s utc=%s reports=%u rejected=%u", wifi::global_wifi_component->is_connected() ? "up" : "DOWN",
+                   id(mqtt_client).is_connected() ? "up" : "DOWN", id(sntp_time).now().is_valid() ? "valid" : "NOT SET",
+                   (unsigned) rx::total, (unsigned) rx::rejected);
+
+# Entities of the receiver itself ("UNODE receiver" device in HA): Status is the up-and-running indicator (broker last-will:
+# connected, or unavailable when the receiver is off the network). "Last report" shows when a node report last arrived.
+binary_sensor:
+  - platform: status
+    name: "Status"
+
+sensor:
+  - platform: template
+    name: "Reports received"
+    accuracy_decimals: 0
+    lambda: 'return rx::total;'
+    update_interval: 60s
+    state_class: total_increasing
+  - platform: template
+    name: "Packets rejected"
+    accuracy_decimals: 0
+    lambda: 'return rx::rejected;'
+    update_interval: 60s
+    state_class: total_increasing
+  - platform: wifi_signal
+    name: "Wi-Fi signal"
+    update_interval: 60s
+  - platform: uptime
+    name: "Uptime"
+
+text_sensor:
+  - platform: wifi_info
+    mac_address:
+      name: "MAC address"
+    ip_address:
+      name: "IP address"
+  - platform: template
+    id: last_report
+    name: "Last report"
+    device_class: timestamp
