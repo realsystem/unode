@@ -48,8 +48,16 @@ Parts and wiring (drawing `docs/generator-bench.svg`):
 
 Not needed yet: P-FET, the N-FETs, fuse, TVS, the pack divider, the batteries. They matter only for the battery-life test (Part C).
 
-Firmware needed (to write; UNVERIFIED): a small test program that prints the wake reason and the level of GPIO3 (and the ADC reading
-of GPIO4) on each wake, arms the opposite edge, and deep-sleeps. Until it exists you cannot run B1-B4.
+Firmware: `esphome/unode-gen-c3-bench.yaml` with `esphome/unode_gen_bench.h` (no Wi-Fi, no secrets). On each wake it prints one
+`REPORT` line (boot count, wake cause, pin level after the 2 s debounce, ADC pin volts and the starter volts), arms the opposite
+level, and deep-sleeps. It also does the B2 re-check and the B5 flap guard. Build and flash:
+`python -m esphome upload unode-gen-c3-bench.yaml --device COMx` from `esphome/` (the ESPHome venv). Bench timings: awake 8 s,
+heartbeat 120 s, flap guard at 6 pin wakes in 600 s (substitutions at the top of the YAML).
+
+Checked so far (UNVERIFIED for everything else): it compiles, flashes to the XIAO ESP32C3, wakes on the 120 s timer, keeps its
+boot counter across deep sleep, and sleeps again. Not yet checked: any pin wake (nothing was wired). The USB serial port
+disappears while the board sleeps, so use a reader that reconnects (the line is only printed while awake). With nothing on D2 the
+starter reading is noise.
 
 | # | Test | Pass when | Plan-ID |
 |---|---|---|---|

@@ -1,0 +1,50 @@
+# UNODE generator node, ESP32-C3 BENCH firmware: wake logic and sense inputs (docs/poc-generator-c3.md, Part B).
+# Hardware: Seeed XIAO ESP32C3 on USB. 5 V sense on D1/GPIO3 through 220k/330k; optional starter-battery divider
+# 390k/100k on D2/GPIO4 (wiring: docs/generator-bench.svg). No Wi-Fi, no radio, no secrets, nothing leaves the board.
+# Output: one "REPORT" line per wake on the USB serial port (the port disappears while the board sleeps).
+# Status: UNVERIFIED until run on the bench. Build and flash: python -m esphome compile|upload|logs unode-gen-c3-bench.yaml
+#
+# Bench timings are short on purpose; production values are in docs/generator-node.md (heartbeat 6 h, 30 min running).
+
+substitutions:
+  name: unode-gen-bench
+  awake_s: "8"           # stay awake at least this long after each wake (time to read the log)
+  heartbeat_s: "120"     # timer wake; production is 21600 (6 h)
+  debounce_ms: "2000"    # the pin level must stay unchanged this long to count
+  flap_n: "6"            # pin wakes ...
+  flap_window_s: "600"   # ... within this many seconds engage the flap guard (more than 5 in 10 min)
+  starter_div: "0.2041"  # 100k / (390k + 100k): pin volts / battery volts. Calibrate against a meter (test B4)
+
+esphome:
+  name: ${name}
+  includes:
+    - unode_gen_bench.h
+  on_boot:
+    priority: 600
+    then:
+      - lambda: genbench::begin(${flap_n}, ${flap_window_s});
+
+esp32:
+  board: seeed_xiao_esp32c3
+  framework:
+    type: esp-idf
+
+logger:
+  hardware_uart: USB_SERIAL_JTAG
+  level: INFO
+
+sensor:
+  - platform: adc
+    id: starter_adc
+    pin: GPIO4
+    name: "Starter ADC pin"
+    attenuation: 12db
+    samples: 16
+    update_interval: 200ms
+    internal: true
+
+interval:
+  - interval: 100ms
+    then:
+      - lambda: |-
+          genbench::step(id(starter_adc).state, ${starter_div}, ${awake_s} * 1000, ${heartbeat_s}, ${debounce_ms});
