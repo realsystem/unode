@@ -175,7 +175,7 @@
 <text x="374" y="824.0" font-size="11" fill="#333">330 k</text>
 <path d="M360,852 V860 M350,860 H370 M354,865 H366 M358,870 H362" fill="none" stroke="#222" stroke-width="2.5"/>
 <path d="M260,814 V822 M250,822 H270 M254,827 H266 M258,832 H262" fill="none" stroke="#222" stroke-width="2.5"/>
-<text x="400" y="838" font-size="10" fill="#2e7d32">DO is 5 V logic: the divider keeps D5 below 3.3 V</text>
+<text x="250" y="842" font-size="10" fill="#2e7d32">DO is 5 V logic: divider keeps D5 safe</text>
 <rect x="780" y="100" width="290" height="330" rx="10" fill="#fafafa" stroke="#bbb" stroke-width="1.5"/>
 <text x="795" y="124" font-size="13" fill="#222" font-weight="700">How to read it</text>
 <rect x="795" y="141" width="30" height="5" fill="#d32f2f"/>
