@@ -216,10 +216,10 @@ The Autonomy allowlist (`docs/autonomy-integration.md`) lists "Vibration pulses 
 ## 14. Open decisions for the owner
 
 1. **Field board** (SNODE D44): the bench XIAO's sleep current may decide the budget; a lower-leakage board changes the life estimate.
-2. **Authoritative run hours:** derive them in Home Assistant from event stamps (proposed) or trust the node's total?
-3. **What the generator's USB 5 V really does:** live only while running, or always? This decides whether it is a valid run signal.
-4. **Keep a vibration cross-check?** Powered only during heartbeat wakes it costs little but adds a sensor, a pin and a mounting job.
-5. **Heartbeat interval** (proposed 6 h): shorter means earlier "offline" and a higher budget.
+2. **Authoritative run hours:** DECIDED 2026-12-03 (owner): derived in Home Assistant from event stamps; the node only sends start/stop events.
+3. **What the generator's USB 5 V really does:** DECIDED 2026-12-03 (owner): live only while running, so it is the run signal. UNVERIFIED with a meter on the real unit: check this before building the final node (test G-series).
+4. **Keep a vibration cross-check?** DECIDED 2026-12-03 (owner): no, 5 V only. Revisit if the meter check in item 3 shows the 5 V is not a clean run signal.
+5. **Heartbeat interval:** DECIDED 2026-12-03 (owner): 6 h (shorter means earlier "offline" and a higher power budget).
 6. **ESP-NOW encryption:** not decided for the SNODE/UNODE packets; the node holds no keys today (Autonomy rule), so confirm what the receiver and radio need.
 7. **Receiver timeline:** UNODE packet handling in the shared receiver is future work; until then iteration 1 over Wi-Fi is the only working path.
 8. **Alert thresholds:** long-run hours, starter-battery low, pack low.
