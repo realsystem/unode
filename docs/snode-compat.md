@@ -23,10 +23,22 @@ that must stay compatible (owner decision, 2026-11-25). The reference copy of th
 |---|---|---|
 | 0x01, 0x02 | node → receiver | SNODE (report, install list) |
 | 0x81 | receiver → node | SNODE (time + next wake) |
-| **0x10-0x1F** | node → receiver | **UNODE (reserved)** |
-| **0x90-0x9F** | receiver → node | **UNODE (reserved)** |
+| **0x10** | node → receiver | **UNODE**: generator report, 26 bytes, *proposed* (docs/generator-node.md section 9) |
+| **0x11** | node → receiver | **UNODE**: pump report, 28 bytes, *proposed* (docs/pump-node.md section 8) |
+| **0x12-0x1F** | node → receiver | **UNODE (reserved)** |
+| **0x90** | receiver → node | **UNODE**: generator reply (UTC now, next heartbeat), *proposed* |
+| **0x91** | receiver → node | **UNODE**: pump reply, 11 bytes (boot id and seq echo, UTC now, channel), *proposed* |
+| **0x92-0x9F** | receiver → node | **UNODE (reserved)** |
 - The SNODE POC receiver drops any type other than 0x01/0x02 (VERIFIED by reading its code).
 
+## UNODE packet rules (proposed, UNVERIFIED until a receiver and a node exist)
+- Byte 0 = type, byte 1 = version, integers little-endian. A receiver accepts only the exact length of a known version and a source MAC on its node list, and drops
+  the rest (the list is a filter, not authentication).
+- Layouts are owned by the UNODE docs named in the table above; any change to a layout, a type number or a rule here is made in both repos together.
+- **Freshness (Autonomy):** the pump report 0x11 is never resent: a missed report is dropped, so an old state is never replayed. The generator report 0x10 may be resent from a
+  short backlog (flag bit 1), because a stop event must not be lost; HA stamps the arrival time of every report.
+- The radio link is not authenticated and not encrypted (open decision, see the node docs). Entities derived from a camera reading, such as the pump controller's lights,
+  are untrusted for Autonomy (docs/autonomy-integration.md).
 ## HA and IDs
 - Node IDs: `unode_<purpose>_<nn>`, e.g. `unode_gen_01`, `unode_pump_01` (SNODE uses `snode_<grove>_<nn>`).
 - HA event `esphome.unode_report` is reserved for UNODE packets forwarded by the receiver.

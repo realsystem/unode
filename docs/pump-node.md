@@ -174,32 +174,71 @@ tank full; WELL LOW, ERROR and LOW PWR colours and behaviour are **unknown** unt
 Honest gap: the on-device reader, the exposure behaviour in real daylight and the decision thresholds are not written or tested. The thresholds
 (swing about 35 vs 8, brightness about 20-60) come from the phone test and must be re-derived from the real controller.
 
-## 8. Radio and packets (proposal; must be added to `docs/snode-compat.md` and to the SNODE copy together)
+## 8. Radio and packets (proposal; the contract is in `docs/snode-compat.md` and the SNODE copy `docs/11-unode-compat.md`, which change together)
 
-Pump report, node to receiver, type `0x11` (`0x10` is the generator), little-endian:
+ESP-NOW, unicast to the SNODE receiver, channel follow as in SNODE. All integers are little-endian. Byte 0 is the type, byte 1 the version. A receiver
+drops a packet with an unknown type or version, a wrong length, or a source MAC that is not on its node list (a filter, not authentication: the link is not
+authenticated, which is why the pump entities are `untrusted`, section 10).
+
+### 8.1 Pump report, type `0x11`, version 1, node to receiver, 28 bytes
+
+| Byte | Field | Notes |
+|---|---|---|
+| 0 | type | `0x11` (`0x10` is the generator) |
+| 1 | version | 1 |
+| 2 | purpose | ASCII `P` |
+| 3 | node number | 1-99 (`unode_pump_01` is 1) |
+| 4 | boot id | counter kept in flash, incremented **once per start** (one flash write a day); with `seq` it identifies a report |
+| 5 | profile id | which controller profile the lights follow: 1 = `rps-100v-universal` |
+| 6-7 | seq | starts at 0 after each start, +1 per report |
+| 8-11 | node clock | UTC epoch seconds, 0 = not valid (it is not valid after every start until the receiver's reply arrives) |
+| 12 | flags | bit 0 time invalid, bit 1 reserved (0: a pump report is **never resent**, a missed report is dropped, so old states are never replayed), bit 2 first report after a start, bit 3 going down (the stack is low, last report of this sun period), bit 4 picture bad (too dark, too bright, lens covered), bit 5 flap guard active, bit 6 alignment lost (the reference mark or the regions do not match the profile), bit 7 setup mode (states not reliable) |
+| 13 | channel | ESP-NOW channel used |
+| 14-15 | buffer mV | supercapacitor stack voltage |
+| 16-17 | panel mV | `0xFFFF` = not read |
+| 18-19 | light states | 2 bits per light, light *i* at bits 2*i* and 2*i*+1: 0 off, 1 steady, 2 blinking, 3 **unknown**. Bits 14-15 are 0 |
+| 20 | green mask | bit *i* = light *i* glows green |
+| 21 | red mask | bit *i* = light *i* glows red (a lit light with neither bit set is another colour or not judged) |
+| 22 | confidence | 0-100 for the whole reading; 0 with every light unknown when the picture is bad |
+| 23 | frames | frames analysed in the window |
+| 24 | window | length of the window in 0.1 s steps (60 = 6.0 s) |
+| 25-26 | seconds since start | of this sun period, saturates at 65535 |
+| 27 | reserved | 0 |
+
+Light order for profile 1 (from the front-panel photo): 0 POWER, 1 PUMP, 2 MPPT, 3 ERROR, 4 LOW PWR, 5 TANK FULL, 6 WELL LOW. Another controller gets another profile id and its own
+list; the packet layout does not change.
+
+A reading needs at least 4 frames/s over at least 5 s to tell steady from blinking (section 2.1). The node sends states as **unknown** when the window had fewer frames than that (the
+`frames` and `window` bytes let the receiver check), never as off.
+
+### 8.2 Receiver reply, type `0x91`, version 1, receiver to node, 11 bytes
 
 | Byte | Field |
 |---|---|
-| 0 | type `0x11` |
+| 0 | type `0x91` |
 | 1 | version 1 |
-| 2 | purpose code, ASCII `P` |
-| 3 | node number (1-99) |
-| 4-5 | sequence number |
-| 6-9 | node clock, UTC epoch (0 = not valid) |
-| 10 | flags: bit 0 time invalid, bit 1 resent, bit 2 booted this window (power-on), bit 3 going down (low buffer), bit 4 picture quality bad, bit 5 flap guard active |
-| 11 | channel used |
-| 12-13 | buffer (stack) voltage, mV |
-| 14-15 | panel voltage, mV (`0xFFFF` = not read) |
-| 16-17 | light states, 2 bits each for 7 lights (0 off, 1 steady, 2 blinking, 3 unknown) |
-| 18 | light colour flags (red or green seen, per light group) |
-| 19 | reading confidence 0-100 |
-| 20-23 | seconds since the node started this sun period |
+| 2 | boot id echoed |
+| 3 | reserved 0 |
+| 4-5 | seq echoed (the receiver processed this report) |
+| 6-9 | UTC epoch seconds now |
+| 10 | the receiver's current channel (for channel follow) |
 
-Receiver reply `0x91`: UTC now and next wake. The SNODE receiver does not handle UNODE packets yet (future work, one firmware for both projects).
-ESP-NOW range: clean to about 20 m through walls and a yard, edge near -93 dBm, 30 m mostly lost (SNODE bench, VERIFIED). The pump site is about **90 m**
-(SNODE's worst case 105 m): UNVERIFIED, needs a walk test at the pump spot, and probably a better antenna on the ESP32-CAM (the board's antenna selection resistor
-and an external antenna are untested). An ESP32 sender is required (an ESP8266's unicast was never acknowledged on the SNODE bench).
+The node waits about 1-2 s for it after each report. No reply is not an error: the node keeps its schedule, keeps `time invalid` until a reply comes, and never queues
+old reports. (The generator report 0x10 does queue and resend, because a stop event must not be lost; pump states must never be replayed.)
 
+### 8.3 What the receiver does with it
+
+- Accept only the exact length (28 for version 1), a known purpose and a node number on its list. Count and drop the rest.
+- Drop a duplicate (same boot id and seq) and use the pair to count lost reports.
+- Forward the HA event `esphome.unode_report` with: `node` = `unode_pump_01`, `type` 0x11, `boot_id`, `seq`, `flags`, `channel`, `buffer_mv`, `panel_mv`, the decoded states per
+  light name, `green_mask`, `red_mask`, `confidence`, `frames`, `window_ds`, `since_start_s`, and the receiver's rssi. HA stamps the arrival time (`reported_at`).
+- Reply 0x91 with the receiver's UTC clock and channel. The receiver has no UNODE handling yet (future work, one firmware for both projects).
+
+### 8.4 Range and radio
+
+ESP-NOW range: clean to about 20 m through walls and a yard, edge near -93 dBm, 30 m mostly lost (SNODE bench, VERIFIED). The pump site is about **90 m** (SNODE's worst
+case 105 m): UNVERIFIED, needs a walk test at the pump spot, and probably a better antenna on the ESP32-CAM (the antenna selection resistor and an external antenna are untested).
+An ESP32 sender is required (an ESP8266's unicast was never acknowledged on the SNODE bench).
 ## 9. Home Assistant side (proposal)
 
 A package `homeassistant/packages/pump.yaml` (to write) builds entities from `esphome.unode_report` (node id `unode_pump_01`):
@@ -304,7 +343,7 @@ Not on the allowlist: the camera, setup images, setup controls, any free text.
 9. **ESP-NOW encryption:** same open point as the generator node (no keys on the node today).
 10. **Receiver timeline:** UNODE packet handling in the shared receiver is future work; until then the only working path is Wi-Fi + MQTT (iteration 1 style) at the pump, if Wi-Fi reaches it.
 
-11. **Trust class for the pump states** (Autonomy): keep them untrusted (proposed, section 10) or promote them to 	rusted after P7 and P8 and an authenticated radio link. This is decided with the Autonomy repository.
+11. **Trust class for the pump states** (Autonomy): DECIDED 2026-12-03 (owner): keep them `untrusted` (section 10). Reconsider only after P7, P8 and an authenticated radio link, together with the Autonomy repository.
 
 ## 15. Out of scope
 

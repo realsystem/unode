@@ -138,7 +138,7 @@ No receiver reply: keep the schedule from the last sync and store the report. No
 
 **Two clocks.** The node's own clock is the ESP32 RTC without a crystal and can drift by a few percent (UNVERIFIED), so a 4 h run could be off by minutes. Proposal: Home Assistant is authoritative. It stamps the start and stop events when the receiver forwards them (a start report is sent immediately) and computes the run hours from those; the node's own total (`run_s`) is a cross-check and covers missed events. Decide in open decision 2.
 
-## 9. Radio and packets (proposal; must be added to `docs/snode-compat.md` and to the SNODE copy together)
+## 9. Radio and packets (proposal; listed as proposed in `docs/snode-compat.md` and the SNODE copy, which change together)
 
 Generator report, node to receiver, type `0x10`, little-endian:
 
