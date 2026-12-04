@@ -1,0 +1,221 @@
+# UNODE generator node, iteration 2: ESP32-C3 (Seeed XIAO ESP32C3), battery, deep sleep, ESP-NOW to the receiver.
+# Design: docs/generator-node.md. Bench plan: docs/poc-generator-c3.md. Wiring: docs/generator-wiring.svg (production),
+# docs/generator-bench.svg (bench: only the 5 V sense divider).
+# What it does: sleeps; wakes on a level change of the generator USB 5 V (GPIO3 / D1) or on a heartbeat timer; debounces 2 s; keeps run
+# counters; reads the starter and pack voltages (if fitted); sends one report (type 0x10, 26 bytes) by ESP-NOW to the receiver;
+# waits for the receiver's reply (0x90: UTC time and next heartbeat) to set its clock; arms the opposite wake level and sleeps.
+# No Wi-Fi, no Home Assistant, no secrets here: the receiver forwards to HA.
+# Status: UNVERIFIED until the bench tests and a receiver exist. The receiver does not exist yet, so on the bench the node finds
+# no acknowledgement, stores the reports (up to 8) and keeps trying on the next wake.
+#
+# Build and flash (from esphome/): python -m esphome compile|upload unode-gen-c3.yaml --device COMx
+# Bench timings without editing this file: python -m esphome -s heartbeat_s 120 -s run_heartbeat_s 120 -s awake_min_s 8 upload ...
+# The USB serial port disappears while the board sleeps; use a reader that reconnects.
+
+substitutions:
+  name: unode-gen-01
+  node_num: "1"                       # unode_gen_<node_num>; goes into the packet
+  receiver_mac: "AC:27:6E:FA:FB:00"   # the receiver's Wi-Fi STA MAC (from its boot log). Change it when the receiver is chosen
+  start_channel: "6"                  # first boot only; then the last channel that was acknowledged (stored in flash)
+  heartbeat_s: "21600"                # 6 h (owner decision 5)
+  run_heartbeat_s: "1800"             # 30 min while the generator runs (owner decision)
+  awake_min_s: "0"                    # bench: stay awake at least this long so the log can be read
+  no_time_retry_s: "3600"             # no valid time yet (no receiver answered): try again after this long
+  debounce_ms: "2000"
+  flap_n: "6"                         # pin wakes ...
+  flap_window_s: "600"                # ... in this many seconds engage the flap guard (more than 5 in 10 min)
+  starter_fitted: "false"             # true once the 390k/100k divider and its N-FET are wired (D2/GPIO4, switch D3/GPIO5)
+  starter_div: "0.2041"               # 100k / (390k + 100k)
+  pack_fitted: "false"                # true once the pack divider and its N-FET are wired (D0/GPIO2, switch D4/GPIO6)
+  pack_div: "0.5"                     # proposal: 100k / (100k + 100k)
+
+esphome:
+  name: ${name}
+  includes:
+    - unode_gen_node.h
+  on_boot:
+    priority: -100                    # after ESP-NOW is up
+    then:
+      - lambda: |-
+          gen::begin(${start_channel}, ${node_num}, ${flap_n}, ${flap_window_s});
+          id(en).set_channel_from_action(gen::R.ch);
+      - script.execute: watchdog
+      - script.execute: main_cycle
+
+esp32:
+  board: seeed_xiao_esp32c3
+  framework:
+    type: esp-idf
+
+logger:
+  level: INFO
+  hardware_uart: USB_SERIAL_JTAG
+
+espnow:
+  id: en
+  channel: ${start_channel}   # required without Wi-Fi; the real channel is set in begin() from the stored one
+  auto_add_peer: false
+  peers:
+    - ${receiver_mac}
+  on_broadcast:
+    - lambda: 'gen::on_reply(data, size);'
+  on_receive:
+    - lambda: 'gen::on_reply(data, size);'
+
+output:
+  - platform: gpio
+    id: starter_en
+    pin: GPIO5          # D3 -> N-FET that connects the starter divider to ground
+  - platform: gpio
+    id: pack_en
+    pin: GPIO6          # D4 -> N-FET that connects the pack divider to ground
+
+sensor:
+  - platform: adc
+    id: starter_adc
+    pin: GPIO4          # D2, ADC1
+    attenuation: 12db
+    samples: 16
+    update_interval: never
+    internal: true
+  - platform: adc
+    id: pack_adc
+    pin: GPIO2          # D0, ADC1 (strapping pin: keep the divider enable low and the divider high-impedance at boot)
+    attenuation: 12db
+    samples: 16
+    update_interval: never
+    internal: true
+
+script:
+  - id: main_cycle
+    mode: single
+    then:
+      - while:
+          condition:
+            lambda: 'return gen::loops < 3;'
+          then:
+            - lambda: 'gen::loops++; gen::reply_ok = false;'
+            - delay: ${debounce_ms}ms
+            - lambda: 'gen::decide();'
+            - if:
+                condition:
+                  lambda: 'return gen::report_needed();'
+                then:
+                  - script.execute: measure
+                  - script.wait: measure
+                  - lambda: 'gen::build_packet();'
+                  - script.execute: send_follow
+                  - script.wait: send_follow
+                  - if:
+                      condition:
+                        lambda: 'return gen::send_ok;'
+                      then:
+                        - wait_until:
+                            condition:
+                              lambda: 'return gen::reply_ok;'
+                            timeout: 2s
+                        - lambda: 'gen::apply_reply();'
+                        - script.execute: send_backlog
+                        - script.wait: send_backlog
+                      else:
+                        - lambda: 'gen::store_backlog();'
+            - wait_until:
+                condition:
+                  lambda: 'return (millis() - gen::t_boot) >= ${awake_min_s} * 1000;'
+                timeout: 60s
+            - lambda: |-
+                if (gen::sleep_now(false, ${heartbeat_s}, ${run_heartbeat_s}, ${no_time_retry_s})) return;
+                // the pin changed while arming: run the cycle again (the edge is reported)
+      - lambda: 'gen::sleep_now(true, ${heartbeat_s}, ${run_heartbeat_s}, ${no_time_retry_s});'
+
+  - id: watchdog                 # never stay awake longer than this: a fault must not drain the pack
+    mode: single
+    then:
+      - delay: !lambda 'return 25000 + ${awake_min_s} * 1000;'
+      - logger.log: "watchdog: forcing sleep"
+      - lambda: 'gen::sleep_now(true, ${heartbeat_s}, ${run_heartbeat_s}, ${no_time_retry_s});'
+
+  - id: measure                  # starter and pack voltages through switched dividers (draw nothing while asleep)
+    mode: single
+    then:
+      - lambda: 'gen::starter_mv = 0xFFFF; gen::pack_mv = 0;'
+      - if:
+          condition:
+            lambda: 'return ${starter_fitted};'
+          then:
+            - output.turn_on: starter_en
+            - delay: 50ms
+            - lambda: |-
+                float v = id(starter_adc).sample();
+                gen::starter_mv = (uint16_t) lroundf(v / ${starter_div} * 1000.0f);
+            - output.turn_off: starter_en
+      - if:
+          condition:
+            lambda: 'return ${pack_fitted};'
+          then:
+            - output.turn_on: pack_en
+            - delay: 50ms
+            - lambda: |-
+                float v = id(pack_adc).sample();
+                gen::pack_mv = (uint16_t) lroundf(v / ${pack_div} * 1000.0f);
+            - output.turn_off: pack_en
+
+  - id: send_follow              # 3 tries on the saved channel (1 s apart), then channels 1..11 once each (channel follow, D31)
+    mode: single
+    then:
+      - lambda: 'gen::send_ok = false; gen::attempt = 0;'
+      - while:
+          condition:
+            lambda: 'return !gen::send_ok && gen::attempt < 13;'
+          then:
+            - lambda: |-
+                uint8_t ch;
+                if (gen::attempt < 3) {
+                  ch = gen::R.ch;
+                } else {
+                  ch = gen::attempt - 2;           // 1..11
+                  if (ch >= gen::R.ch) ch++;        // skip the saved channel
+                }
+                gen::try_ch = ch;
+                id(en).set_channel_from_action(ch);
+                if (gen::pkt[0] == 0x10) gen::pkt[11] = ch;
+            - espnow.send:
+                address: ${receiver_mac}
+                data: !lambda 'return std::vector<uint8_t>(gen::pkt, gen::pkt + gen::PKT_LEN);'
+                wait_for_sent: true
+                continue_on_error: true
+                on_sent:
+                  - lambda: 'gen::send_ok = true;'
+            - if:
+                condition:
+                  lambda: 'return !gen::send_ok && gen::attempt < 3;'
+                then:
+                  - delay: 1s
+            - lambda: 'gen::attempt += 1;'
+      - lambda: |-
+          if (gen::send_ok && gen::try_ch != gen::R.ch) {
+            ESP_LOGI("gen", "channel follow: %u -> %u", gen::R.ch, gen::try_ch);
+            gen::R.ch = gen::try_ch;
+          }
+          if (!gen::send_ok) ESP_LOGW("gen", "no acknowledgement on any channel");
+
+  - id: send_backlog             # resend stored reports on the working channel, newest first
+    mode: single
+    then:
+      - lambda: 'gen::bl_fail = 0;'
+      - while:
+          condition:
+            lambda: 'return gen::R.bl_n > 0 && gen::bl_fail < 3;'
+          then:
+            - lambda: |-
+                gen::backlog_to_pkt();
+                gen::send_ok = false;
+            - espnow.send:
+                address: ${receiver_mac}
+                data: !lambda 'return std::vector<uint8_t>(gen::pkt, gen::pkt + gen::PKT_LEN);'
+                wait_for_sent: true
+                continue_on_error: true
+                on_sent:
+                  - lambda: 'gen::send_ok = true;'
+            - lambda: |-
+                if (gen::send_ok) gen::R.bl_n -= 1; else gen::bl_fail += 1;
