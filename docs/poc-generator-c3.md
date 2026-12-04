@@ -76,9 +76,30 @@ starter reading is noise.
 ## Part C. Production circuit and field
 
 Build `docs/generator-wiring.svg` (P-FET, switched dividers, 3x L91). Then: G1 sleep current on 3 cells, G4 divider off-state
-leakage below 1 µA, G6 ESP-NOW to the SNODE receiver (needs UNODE handling in the receiver, not yet written), G7 Home Assistant
+leakage below 1 µA, G6 ESP-NOW to the receiver (the UNODE receiver now exists, `docs/receiver.md`; first bench result below), G7 Home Assistant
 mapping (the package is not written yet), G8 clock drift and a real run against the stopwatch, G9 cold test, G10 field walk test.
 Definitions of all G tests: `docs/generator-node.md` section 13.
+
+## Part D. Node firmware and receiver on the bench (done 2026-12-04, USB powered, nothing wired)
+
+Two XIAO ESP32C3 boards on the desk: one runs the node firmware (`esphome/unode-gen-c3.yaml`), the other the receiver
+(`esphome/unode-receiver.yaml`, `docs/receiver.md`). Picture: `docs/network.svg`.
+
+Build and flash, bench timings (2 min heartbeat, 8 s awake, 2 min retry without a valid time), from `esphome/`:
+`python -m esphome -s heartbeat_s 120 -s run_heartbeat_s 120 -s awake_min_s 8 -s no_time_retry_s 120 upload unode-gen-c3.yaml --device COMx`.
+Set `receiver_mac` to the receiver's Wi-Fi MAC (shown in its log and as the HA entity "MAC address"). Without `-s` the defaults are the
+production values (6 h, 30 min while running, 1 h).
+
+| # | Result | Status |
+|---|---|---|
+| D1 | Node with no receiver: scans the saved channel three times, then channels 1-11, stores the report (backlog), sleeps. The first build also tried channel 12; fixed to 1-11 | VERIFIED (bench) |
+| D2 | Node wakes on the heartbeat timer, keeps its report counter and backlog across deep sleep and a reflash | VERIFIED (bench) |
+| D3 | Receiver on: the report is acknowledged (ESP-NOW), the receiver publishes it, replies `0x90`, the node sets its clock (valid time, flag bit 0 clear) | VERIFIED (bench) |
+| D4 | HA: device "UNODE Generator 01" and its entities appear, update on each report, show unavailable before the first report | VERIFIED (bench) |
+| D5 | 5 V pin wake, 2 s debounce, run counters, flap guard, starter and pack readings, backlog resend after the receiver returns, channel change after a router change | **not run** (needs the bench wiring) |
+
+Next test to run with the wiring of `docs/generator-bench.svg`: a USB charger through 220 kΩ / 330 kΩ to D1; plug it in and out and watch
+`binary_sensor.unode_gen_01_running` and `unode/gen_01/report` (flags, `run_s`, `runs`).
 
 ## Record for later
 

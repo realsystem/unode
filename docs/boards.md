@@ -16,9 +16,9 @@ POC and first versions, not a production bill of materials. Production quantitie
   node later) and forwards to Home Assistant. Design and packet types: `docs/snode-compat.md`; the SNODE receiver POC is
   `firmware/receiver/snode-receiver-poc.yaml` in the SNODE repo.
 - **Name (owner decision, 2026-12-04): the receiver is called "unode"**, because it serves as the universal node for the other nodes. The
-  project and the repo keep the name UNODE, so the technical docs still say "the receiver" when they mean the role. The device name
-  and node id are not fixed yet (`unode_rx_01` follows `unode_<purpose>_<nn>`; `unode` alone would clash with the MQTT user `unode`
-  of the generator POC). UNVERIFIED until the receiver firmware is named.
+  project and the repo keep the name UNODE, so the technical docs still say "the receiver" when they mean the role. **Built as:**
+  firmware and ESPHome name `unode-rx-01`, HA device "UNODE receiver" (entities `unode_receiver_*`); `unode` alone would clash with the
+  MQTT user `unode`. Built and bench-tested on 2026-12-04: `docs/receiver.md`, `esphome/unode-receiver.yaml`.
 - Why the C3: same chip family and toolchain as the senders, a u.FL connector for a roof antenna, listed as a supported board in the
   SNODE receiver POC. The ESP8266 cannot do ESP-NOW with the ESP32 nodes through ESPHome, and the C5 is the Wi-Fi Guard board.
 - The ESP32-CAM also works as a receiver for a POC (the SNODE POC lists it) but wastes the camera boards, which are the scarce ones.
@@ -32,7 +32,8 @@ The three C3 boards on hand are enough for now, one each:
 3. the generator node. It is also a sender: it sends the generator report (packet 0x10) over ESP-NOW to the receiver, the same way an
    SNODE sends its report. The difference is only the wake trigger (5 V sense and timer, not an RTC alarm) and the packet type.
 
-The generator bench board (Part B) is one of these three. More C3 boards (a second SNODE, a spare for the two-chip receiver fallback,
+In use on 2026-12-04: the receiver (the board that first ran the Part B bench tests) and the generator node. The SNODE sender board has not
+been used yet. More C3 boards (a second SNODE, a spare for the two-chip receiver fallback,
 a spare generator board) are bought later.
 
 ## ESP8266: UNODE control and candidate jobs
@@ -54,5 +55,5 @@ The ESP8266 is not a candidate for a battery node, for ESP-NOW to the receiver, 
 
 ## Not decided
 
-- The receiver's device name and node id (`unode_rx_01` is a proposal).
+- Merging the SNODE packets into the UNODE receiver (today the SNODE receiver POC is a separate firmware, `docs/receiver.md` section 5).
 - Which other ESP8266 jobs, if any, besides UNODE control.

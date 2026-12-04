@@ -15,7 +15,7 @@ that must stay compatible (owner decision, 2026-11-25). The reference copy of th
 - Pump node is about 90 m (~300 ft) from the trailer; SNODE's worst-case link is 105 m.
   UNVERIFIED for the pump site: needs a walk test there.
 - ESP-NOW costs much less energy per report than Wi-Fi + MQTT (SNODE measured about 7.7 mC vs 108.6 mC).
-- The SNODE receiver has no UNODE handling yet; forwarding UNODE packets to HA is future receiver work.
+- The SNODE receiver POC has no UNODE handling. Since 2026-12-04 a separate **UNODE receiver** (`esphome/unode-receiver.yaml`, `docs/receiver.md`) handles `0x10` and replies `0x90`; it does not handle the SNODE packets. The two are not merged yet (open).
 - Iteration 1 UNODE stays on Wi-Fi + MQTT.
 
 ## Packet namespace (byte 0 = type, byte 1 = version)
@@ -23,15 +23,15 @@ that must stay compatible (owner decision, 2026-11-25). The reference copy of th
 |---|---|---|
 | 0x01, 0x02 | node → receiver | SNODE (report, install list) |
 | 0x81 | receiver → node | SNODE (time + next wake) |
-| **0x10** | node → receiver | **UNODE**: generator report, 26 bytes, *proposed* (docs/generator-node.md section 9) |
+| **0x10** | node → receiver | **UNODE**: generator report, 26 bytes (docs/generator-node.md section 9). Bench-verified 2026-12-04 with the UNODE receiver |
 | **0x11** | node → receiver | **UNODE**: pump report, 28 bytes, *proposed* (docs/pump-node.md section 8) |
 | **0x12-0x1F** | node → receiver | **UNODE (reserved)** |
-| **0x90** | receiver → node | **UNODE**: generator reply (UTC now, next heartbeat), *proposed* |
+| **0x90** | receiver → node | **UNODE**: generator reply, 12 bytes: `[0x90, 1, 'G', node, UTC now (4), next heartbeat UTC (4)]`, sent as a broadcast. Bench-verified 2026-12-04 |
 | **0x91** | receiver → node | **UNODE**: pump reply, 11 bytes (boot id and seq echo, UTC now, channel), *proposed* |
 | **0x92-0x9F** | receiver → node | **UNODE (reserved)** |
 - The SNODE POC receiver drops any type other than 0x01/0x02 (VERIFIED by reading its code).
 
-## UNODE packet rules (proposed, UNVERIFIED until a receiver and a node exist)
+## UNODE packet rules (the rules for 0x10 and 0x90 are bench-verified with one node and one receiver; the rest is proposed, UNVERIFIED)
 - Byte 0 = type, byte 1 = version, integers little-endian. A receiver accepts only the exact length of a known version and a source MAC on its node list, and drops
   the rest (the list is a filter, not authentication).
 - Layouts are owned by the UNODE docs named in the table above; any change to a layout, a type number or a rule here is made in both repos together.
@@ -41,7 +41,7 @@ that must stay compatible (owner decision, 2026-11-25). The reference copy of th
   are untrusted for Autonomy (docs/autonomy-integration.md).
 ## HA and IDs
 - Node IDs: `unode_<purpose>_<nn>`, e.g. `unode_gen_01`, `unode_pump_01` (SNODE uses `snode_<grove>_<nn>`).
-- HA event `esphome.unode_report` is reserved for UNODE packets forwarded by the receiver.
+- HA event `esphome.unode_report` stays reserved for UNODE packets forwarded by a receiver that uses the ESPHome native API. The UNODE receiver forwards over MQTT instead (the owner's HA does not use the native API): topic `unode/<purpose>_<nn>/report` (JSON) and MQTT discovery for a device "UNODE Generator 01".
 - Iteration-2 entity pattern: `sensor.battery_unode_<id>`, `binary_sensor.online_unode_<id>`.
   Iteration 1 uses MQTT discovery names ("Generator running", "Node status"); aligning them is open.
 
