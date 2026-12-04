@@ -30,10 +30,9 @@ on the generator is modified (repo rule).
 | A6 | **Starter battery:** where is the sense point (SAE connector or terminals)? Meter it engine off, cranking, and running | rest volts, lowest volts during crank, charging volts running; photo of the connector | sets the divider range and where the fuse goes (sense only, never a power source) |
 | A7 | **Stopwatch a real run** | start and stop times, typical run length, runs per day | feeds the budget (8 wakes a day assumed) and the long-run alert (decision 8) |
 | A8 | Pick the **box spot**: off the ground, away from the muffler; measure the distance to the trailer receiver and note walls | metres, line of sight | ESP-NOW range was proven only to about 20 m on the bench |
-| A10 | **Does the USB port survive an AC trip?** Do not overload the generator on purpose. Use its AC breaker or output switch if it has one, otherwise write down the first natural trip: meter the USB 5 V (and the 12 V port) with the engine running and AC off | volts at the USB port and the 12 V port after the trip | decision 4: the node cannot see an engine-running-but-AC-tripped state if the USB stays on |
+| A9 | **Does the USB port survive an AC trip?** Do not overload the generator on purpose. Use its AC breaker or output switch if it has one, otherwise write down the first natural trip: meter the USB 5 V (and the 12 V port) with the engine running and AC off | volts at the USB port and the 12 V port after the trip | decision 4: the node cannot see an engine-running-but-AC-tripped state if the USB stays on |
 
-If A1 shows the USB port is **always** live, stop and report it: the wake design needs another signal (a vibration cross-check,
-decision 4, or an AC-sense circuit).
+If A1 shows the USB port is **always** live, stop and report it: the wake design needs another signal (a vibration sensor or an AC-sense circuit, see decision 4).
 
 ## Part B. Bench: wake logic and sense inputs
 
