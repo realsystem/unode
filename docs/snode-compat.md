@@ -7,7 +7,7 @@ that must stay compatible (owner decision, 2026-11-25). The reference copy of th
 ## Independence
 - UNODE never requires the SNODE receiver; it may use it once it exists.
 - SNODE never depends on UNODE (a UNODE may host the receiver function only as an option).
-- No shared hardware purchases: the owner's ESP32-C3 order is for SNODE only.
+- Hardware (owner, 2026-12-04; list: `docs/boards.md`): the owner's 3 ESP32-C3 boards go to the receiver, the UNODE generator node and an SNODE sender (no spare for a second SNODE yet). ESP32-CAM x2 are for the camper and pump nodes, ESP32-C5 x3 for Wi-Fi Guard and other independent projects, ESP8266 x3 for UNODE POC jobs. The receiver is one C3 in the trailer. Neither project depends on the other.
 
 ## Shared radio path (iteration 2: decided by owner, 2026-11-25)
 - UNODE nodes report over ESP-NOW to the SNODE receiver at the trailer (LoRa deferred until both projects are field-tested), with SNODE's channel follow
