@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 1030" width="1100" height="1030" font-family="Segoe UI, Arial, sans-serif">
+<title>UNODE generator node: ESP32-C3 (XIAO), 3x AA pack, generator USB 5 V sense and starter-battery sense</title>
+<rect width="1100" height="1030" fill="#ffffff"/>
+<text x="40" y="32" font-size="22" fill="#1b1b1b" font-weight="700">UNODE generator node: ESP32-C3 wiring (iteration 2, battery node)</text>
+<text x="40" y="52" font-size="13" fill="#555">Seeed XIAO ESP32C3, top view, USB-C at the top. Design: docs/generator-node.md sections 4-6. PROPOSAL, UNVERIFIED until built and measured.</text>
+<path d="M230,150 H270" fill="none" stroke="#d32f2f" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M350,150 H390" fill="none" stroke="#d32f2f" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M390,150 V80 H760 V210 H700" fill="none" stroke="#d32f2f" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M390,150 V165" fill="none" stroke="#d32f2f" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M390,195 V225" fill="none" stroke="#2e7d32" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M390,210 H500" fill="none" stroke="#2e7d32" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M390,255 V270" fill="none" stroke="#2e7d32" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M390,300 V312" fill="none" stroke="#222" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M415,285 H440" fill="none" stroke="#e65100" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<path d="M230,340 H270" fill="none" stroke="#d32f2f" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M330,340 H500" fill="none" stroke="#2e7d32" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M360,340 V355" fill="none" stroke="#2e7d32" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M360,385 V402" fill="none" stroke="#222" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M230,400 H260 V404" fill="none" stroke="#222" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M230,450 H250" fill="none" stroke="#d32f2f" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M290,450 H300" fill="none" stroke="#d32f2f" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M340,450 H420" fill="none" stroke="#d32f2f" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M350,450 V465" fill="none" stroke="#d32f2f" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M350,495 V520" fill="none" stroke="#222" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M420,450 V465" fill="none" stroke="#d32f2f" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M420,495 V535" fill="none" stroke="#2e7d32" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M420,520 H500" fill="none" stroke="#2e7d32" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M420,565 V585" fill="none" stroke="#2e7d32" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M420,615 V632" fill="none" stroke="#222" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M445,600 H500" fill="none" stroke="#e65100" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M230,540 H260 V544" fill="none" stroke="#222" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M310,170 V184" fill="none" stroke="#222" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M700,340 H740" fill="none" stroke="#222" stroke-width="3.5" stroke-linejoin="round"/>
+<circle cx="390" cy="150" r="4.5" fill="#d32f2f"/>
+<circle cx="390" cy="210" r="4.5" fill="#2e7d32"/>
+<circle cx="360" cy="340" r="4.5" fill="#2e7d32"/>
+<circle cx="350" cy="450" r="4.5" fill="#d32f2f"/>
+<circle cx="420" cy="450" r="4.5" fill="#d32f2f"/>
+<circle cx="420" cy="520" r="4.5" fill="#2e7d32"/>
+<rect x="500" y="120" width="200" height="690" rx="14" fill="#263238" stroke="#000" stroke-width="3"/>
+<rect x="565" y="112" width="70" height="26" rx="5" fill="#b0bec5" stroke="#546e7a" stroke-width="2"/>
+<text x="600" y="129" font-size="11" fill="#263238" font-weight="700" text-anchor="middle">USB-C</text>
+<rect x="520" y="390" width="120" height="90" rx="6" fill="#1b1b1b" stroke="#000"/>
+<text x="580" y="425" font-size="14" fill="#eceff1" font-weight="700" text-anchor="middle">ESP32-C3</text>
+<text x="580" y="443" font-size="10" fill="#b0bec5" text-anchor="middle">RISC-V, Wi-Fi</text>
+<text x="580" y="459" font-size="10" fill="#b0bec5" text-anchor="middle">ESP-NOW only</text>
+<text x="600" y="300" font-size="14" fill="#ffffff" font-weight="700" text-anchor="middle">Seeed XIAO ESP32C3</text>
+<rect x="610" y="700" width="70" height="50" rx="4" fill="#546e7a" stroke="#90a4ae"/>
+<text x="645" y="730" font-size="12" fill="#eceff1" font-weight="700" text-anchor="middle">u.FL</text>
+<text x="645" y="770" font-size="10" fill="#b0bec5" text-anchor="middle">short antenna</text>
+<text x="515" y="214" font-size="12" fill="#ffffff" font-weight="700">D0 / GPIO2</text>
+<text x="515" y="229" font-size="10" fill="#a5c6d4">pack ADC</text>
+<text x="515" y="344" font-size="12" fill="#ffffff" font-weight="700">D1 / GPIO3</text>
+<text x="515" y="359" font-size="10" fill="#a5c6d4">5 V sense + WAKE</text>
+<text x="515" y="524" font-size="12" fill="#ffffff" font-weight="700">D2 / GPIO4</text>
+<text x="515" y="539" font-size="10" fill="#a5c6d4">starter ADC</text>
+<text x="515" y="604" font-size="12" fill="#ffffff" font-weight="700">D3 / GPIO5</text>
+<text x="515" y="619" font-size="10" fill="#a5c6d4">starter divider enable</text>
+<text x="515" y="734" font-size="12" fill="#ffffff" font-weight="700">D4 / GPIO6</text>
+<text x="515" y="749" font-size="10" fill="#a5c6d4">pack divider enable</text>
+<text x="685" y="214" font-size="12" fill="#ffffff" font-weight="700" text-anchor="end">5V</text>
+<text x="685" y="229" font-size="10" fill="#a5c6d4" text-anchor="end">pack in</text>
+<text x="685" y="344" font-size="12" fill="#ffffff" font-weight="700" text-anchor="end">GND</text>
+<text x="685" y="359" font-size="10" fill="#a5c6d4" text-anchor="end">common ground</text>
+<text x="685" y="474" font-size="12" fill="#ffffff" font-weight="700" text-anchor="end">3V3</text>
+<text x="685" y="489" font-size="10" fill="#a5c6d4" text-anchor="end">unused</text>
+<g fill="#ffd54f" stroke="#7a5b00" stroke-width="1.5">
+<circle cx="500" cy="210" r="7"/>
+<circle cx="500" cy="340" r="7"/>
+<circle cx="500" cy="520" r="7"/>
+<circle cx="500" cy="600" r="7"/>
+<circle cx="500" cy="730" r="7"/>
+<circle cx="700" cy="210" r="7"/>
+<circle cx="700" cy="340" r="7"/>
+<circle cx="700" cy="470" r="7"/>
+</g>
+<rect x="30" y="100" width="200" height="150" rx="10" fill="#fff8e1" stroke="#c9a227" stroke-width="2.5"/>
+<text x="130" y="120" font-size="13" fill="#5d4500" font-weight="700" text-anchor="middle">3x Energizer L91 AA</text>
+<rect x="46" y="136" width="46" height="26" rx="3" fill="#ffe082" stroke="#8d6e00" stroke-width="2"/>
+<rect x="92" y="144" width="5" height="10" fill="#8d6e00"/>
+<rect x="102" y="136" width="46" height="26" rx="3" fill="#ffe082" stroke="#8d6e00" stroke-width="2"/>
+<rect x="148" y="144" width="5" height="10" fill="#8d6e00"/>
+<rect x="158" y="136" width="46" height="26" rx="3" fill="#ffe082" stroke="#8d6e00" stroke-width="2"/>
+<rect x="204" y="144" width="5" height="10" fill="#8d6e00"/>
+<text x="130" y="186" font-size="11" fill="#5d4500" text-anchor="middle">in series, 3.6-5.4 V</text>
+<text x="130" y="202" font-size="11" fill="#5d4500" text-anchor="middle">primary lithium, no charging</text>
+<text x="220" y="144" font-size="14" fill="#b71c1c" font-weight="700" text-anchor="end">+</text>
+<text x="220" y="224" font-size="14" fill="#222" font-weight="700" text-anchor="end">-</text>
+<circle cx="230" cy="150" r="6.5" fill="#d32f2f" stroke="#7f0000"/><circle cx="230" cy="230" r="6.5" fill="#333" stroke="#000"/>
+<path d="M230,230 H250" fill="none" stroke="#222" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M250,230 V238 M240,238 H260 M244,243 H256 M248,248 H252" fill="none" stroke="#222" stroke-width="2.5"/>
+<rect x="270.0" y="130.0" width="80" height="40" rx="5" fill="#ede7f6" stroke="#5e35b1" stroke-width="2"/>
+<text x="310" y="154" font-size="11" fill="#311b92" font-weight="700" text-anchor="middle">P-FET</text>
+<text x="310" y="124.0" font-size="10" fill="#555" text-anchor="middle">reverse-polarity protection</text>
+<text x="322" y="182" font-size="10" fill="#555">G</text>
+<path d="M310,184 V192 M300,192 H320 M304,197 H316 M308,202 H312" fill="none" stroke="#222" stroke-width="2.5"/>
+<rect x="381" y="165" width="18" height="30" rx="3" fill="#fff" stroke="#555" stroke-width="2"/>
+<text x="404" y="184.0" font-size="11" fill="#333">100 k</text>
+<rect x="381" y="225" width="18" height="30" rx="3" fill="#fff" stroke="#555" stroke-width="2"/>
+<text x="404" y="244.0" font-size="11" fill="#333">100 k</text>
+<rect x="365.0" y="270.0" width="50" height="30" rx="5" fill="#ede7f6" stroke="#5e35b1" stroke-width="2"/>
+<text x="390" y="289" font-size="11" fill="#311b92" font-weight="700" text-anchor="middle">N-FET</text>
+<path d="M390,312 V320 M380,320 H400 M384,325 H396 M388,330 H392" fill="none" stroke="#222" stroke-width="2.5"/>
+<text x="402" y="203" font-size="10" fill="#2e7d32">pack voltage tap</text>
+<circle cx="448" cy="285" r="7" fill="#fb8c00" stroke="#e65100" stroke-width="2"/>
+<text x="432" y="308" font-size="10" fill="#e65100" font-weight="700">gate: D4 (GPIO6)</text>
+<rect x="30" y="300" width="200" height="124" rx="10" fill="#e3f2fd" stroke="#1976d2" stroke-width="2.5"/>
+<text x="130" y="320" font-size="13" fill="#0d47a1" font-weight="700" text-anchor="middle">Generator USB-A port</text>
+<text x="130" y="372" font-size="11" fill="#0d47a1" text-anchor="middle">USB-A breakout: only</text>
+<text x="130" y="388" font-size="11" fill="#0d47a1" text-anchor="middle">5 V and GND wired</text>
+<text x="130" y="412" font-size="11" fill="#0d47a1" text-anchor="middle">data pins left open</text>
+<text x="220" y="334" font-size="12" fill="#b71c1c" font-weight="700" text-anchor="end">+5 V</text>
+<text x="220" y="394" font-size="12" fill="#222" font-weight="700" text-anchor="end">GND</text>
+<circle cx="230" cy="340" r="6.5" fill="#d32f2f" stroke="#7f0000"/><circle cx="230" cy="400" r="6.5" fill="#333" stroke="#000"/>
+<rect x="270" y="331" width="60" height="18" rx="3" fill="#fff" stroke="#555" stroke-width="2"/>
+<text x="300.0" y="326" font-size="11" fill="#333" text-anchor="middle">220 k</text>
+<rect x="351" y="355" width="18" height="30" rx="3" fill="#fff" stroke="#555" stroke-width="2"/>
+<text x="374" y="374.0" font-size="11" fill="#333">330 k</text>
+<path d="M360,402 V410 M350,410 H370 M354,415 H366 M358,420 H362" fill="none" stroke="#222" stroke-width="2.5"/>
+<path d="M260,404 V412 M250,412 H270 M254,417 H266 M258,422 H262" fill="none" stroke="#222" stroke-width="2.5"/>
+<text x="400" y="332" font-size="10" fill="#2e7d32">tap about 3.0 V</text>
+<rect x="30" y="440" width="200" height="130" rx="10" fill="#fce4ec" stroke="#c2185b" stroke-width="2.5"/>
+<text x="130" y="450" font-size="12" fill="#222"></text>
+<text x="130" y="492" font-size="13" fill="#880e4f" font-weight="700" text-anchor="middle">Starter battery 12 V</text>
+<text x="130" y="510" font-size="11" fill="#880e4f" text-anchor="middle">SENSE ONLY, never a</text>
+<text x="130" y="524" font-size="11" fill="#880e4f" text-anchor="middle">power source</text>
+<text x="220" y="474" font-size="12" fill="#b71c1c" font-weight="700" text-anchor="end">+12 V</text>
+<text x="220" y="560" font-size="14" fill="#222" font-weight="700" text-anchor="end">-</text>
+<circle cx="230" cy="450" r="6.5" fill="#d32f2f" stroke="#7f0000"/><circle cx="230" cy="540" r="6.5" fill="#333" stroke="#000"/>
+<text x="130" y="556" font-size="11" fill="#880e4f" text-anchor="middle">12.0-14.8 V</text>
+<rect x="250" y="441" width="40" height="18" rx="3" fill="#fff" stroke="#555" stroke-width="2"/>
+<text x="270.0" y="436" font-size="11" fill="#333" text-anchor="middle">fuse</text>
+<rect x="300" y="441" width="40" height="18" rx="3" fill="#fff" stroke="#555" stroke-width="2"/>
+<text x="320.0" y="436" font-size="11" fill="#333" text-anchor="middle">10 k</text>
+<rect x="341" y="465" width="18" height="30" rx="3" fill="#fff" stroke="#555" stroke-width="2"/>
+<text x="364" y="484.0" font-size="11" fill="#333"></text>
+<text x="332" y="482" font-size="10" fill="#333" text-anchor="end">TVS</text>
+<path d="M350,520 V528 M340,528 H360 M344,533 H356 M348,538 H352" fill="none" stroke="#222" stroke-width="2.5"/>
+<rect x="411" y="465" width="18" height="30" rx="3" fill="#fff" stroke="#555" stroke-width="2"/>
+<text x="434" y="484.0" font-size="11" fill="#333">390 k</text>
+<rect x="411" y="535" width="18" height="30" rx="3" fill="#fff" stroke="#555" stroke-width="2"/>
+<text x="434" y="554.0" font-size="11" fill="#333">100 k</text>
+<rect x="395.0" y="585.0" width="50" height="30" rx="5" fill="#ede7f6" stroke="#5e35b1" stroke-width="2"/>
+<text x="420" y="604" font-size="11" fill="#311b92" font-weight="700" text-anchor="middle">N-FET</text>
+<path d="M420,632 V640 M410,640 H430 M414,645 H426 M418,650 H422" fill="none" stroke="#222" stroke-width="2.5"/>
+<path d="M260,544 V552 M250,552 H270 M254,557 H266 M258,562 H262" fill="none" stroke="#222" stroke-width="2.5"/>
+<text x="432" y="508" font-size="10" fill="#2e7d32" text-anchor="start">tap about 3.0 V</text>
+<text x="446" y="650" font-size="10" fill="#e65100" font-weight="700" text-anchor="start">gate: D3 (GPIO5)</text>
+<rect x="780" y="100" width="290" height="330" rx="10" fill="#fafafa" stroke="#bbb" stroke-width="1.5"/>
+<text x="795" y="124" font-size="13" fill="#222" font-weight="700">How to read it</text>
+<rect x="795" y="141" width="30" height="5" fill="#d32f2f"/>
+<text x="835" y="148" font-size="11" fill="#333">red: pack and battery positive, 5 V</text>
+<rect x="795" y="167" width="30" height="5" fill="#2e7d32"/>
+<text x="835" y="174" font-size="11" fill="#333">green: sense signals to the board</text>
+<rect x="795" y="193" width="30" height="5" fill="#e65100"/>
+<text x="835" y="200" font-size="11" fill="#333">orange: GPIO gate that switches a divider</text>
+<rect x="795" y="219" width="30" height="5" fill="#222"/>
+<text x="835" y="226" font-size="11" fill="#333">black: ground (every ground symbol</text>
+<text x="835" y="239" font-size="11" fill="#333">is the same wire to the GND pin)</text>
+<text x="795" y="270" font-size="13" fill="#222" font-weight="700">Why the divider switches</text>
+<text x="795" y="290" font-size="11" fill="#333">Starter and pack dividers are cut by a</text>
+<text x="795" y="304" font-size="11" fill="#333">GPIO N-FET and only conduct during a</text>
+<text x="795" y="318" font-size="11" fill="#333">reading, so they draw nothing in sleep.</text>
+<text x="795" y="336" font-size="11" fill="#333">The USB divider is always on but is</text>
+<text x="795" y="350" font-size="11" fill="#333">220 k + 330 k: about 9 uA, only while</text>
+<text x="795" y="364" font-size="11" fill="#333">the generator runs.</text>
+<text x="795" y="392" font-size="11" fill="#333">Wake: GPIO3 level wake (D1) on a 5 V</text>
+<text x="795" y="406" font-size="11" fill="#333">edge, plus a 6 h timer.</text>
+<line x1="40" y1="850" x2="1060" y2="850" stroke="#ccc"/>
+<text x="40" y="874" font-size="11.5" fill="#222">1. Pin map from docs/generator-node.md section 6 (UNVERIFIED): D1/GPIO3 wake + 5 V sense, D2/GPIO4 starter ADC, D3/GPIO5 starter enable, D0/GPIO2 pack ADC.</text>
+<text x="40" y="894" font-size="11.5" fill="#222">2. D4/GPIO6 (pack divider enable) and all resistor values are proposals added for this drawing. Keep each sense pin below 3.3 V at the source's highest voltage.</text>
+<text x="40" y="914" font-size="11.5" fill="#222">3. The pack (up to 5.4 V fresh) feeds the XIAO 5V pin, the input of its regulator: check its input rating and sleep current on the bench (UNVERIFIED).</text>
+<text x="40" y="934" font-size="11.5" fill="#222">4. External ports only: nothing on the generator is changed. Fuse at the starter battery, TVS for surges (part choice UNVERIFIED). USB GND and starter minus meet at the node.</text>
+<text x="40" y="954" font-size="11.5" fill="#222">5. No vibration sensor in this iteration (owner decision 2026-12-03): the generator's USB 5 V is the run signal, once metered on the real unit.</text>
+</svg>

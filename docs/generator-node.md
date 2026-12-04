@@ -81,7 +81,7 @@ The node sleeps almost all of the time and wakes only on a start or stop edge, o
 | Signal | Meaning | Use in iteration 2 |
 |---|---|---|
 | Generator USB 5 V present (GPIO3, level wake) | the generator is producing power | **primary** start/stop signal (owner decision G1). UNVERIFIED that this USB output is live only while the engine runs: check on the real unit |
-| Vibration (SW-420) | the engine shakes | iteration 1 only. A SW-420 module draws current continuously (a few mA, UNVERIFIED, measure): far too much for a 3-cell budget, so it is **not** in the iteration 2 node. Possible later: power it from a GPIO only during a heartbeat wake as a cross-check (open decision 4) |
+| Vibration (SW-420) | the engine shakes | iteration 1 only. A SW-420 module draws a few mA continuously (UNVERIFIED, measure): far too much for a 3-cell budget, so it is **not** in the iteration 2 node (decision 4) |
 | Starter battery voltage (ADC) | health of the battery that cranks the engine | read at every wake; rest voltage is meaningful only when the engine is off |
 | Pack voltage (ADC) | the node's own batteries | read at every wake |
 
@@ -102,6 +102,8 @@ Reused from the SNODE variant B design (`snode` repo `docs/08-node-design.md`, d
 | Enclosure | small sealed box on or beside the generator, off the ground | exhaust and muffler kept away |
 | Wires out | USB-A breakout (5 V and GND only) to the generator's USB port; two wires to the starter battery's sense point | external ports only |
 
+Wiring drawing: `docs/generator-wiring.svg` (PNG copy `docs/generator-wiring.png`). It adds D4/GPIO6 as the pack-divider enable and the resistor values, which are proposals.
+
 Pin map on the XIAO (all UNVERIFIED): D1/GPIO3 = 5 V sense and wake; D2/GPIO4 = starter ADC; D3/GPIO5 = starter divider enable;
 D0/GPIO2 = pack ADC enable or spare (GPIO2 is a strapping pin). Wake-capable pins are GPIO0-GPIO5.
 
@@ -120,7 +122,7 @@ The big item is the board's own sleep current. Options if it misses the target: 
 
 ## 8. Firmware behavior (proposal)
 
-Wake reasons: **5 V edge**, **timer** (heartbeat, default 6 h), **power-on** (first boot or after a battery swap).
+Wake reasons: **5 V edge**, **timer** (heartbeat, default 6 h; 30 min while 5 V is present, decision 9), **power-on** (first boot or after a battery swap).
 
 1. Wake. Read the wake reason, then the 5 V level (debounce 2 s).
 2. Update state: on a start edge store the start time; on a stop edge compute the run length and add it to the total. Keep the state in RTC memory and write it to flash (NVS) on every stop edge and every heartbeat (at most about 10 writes a day, far below flash wear limits).
@@ -170,6 +172,8 @@ The receiver turns each packet into the event `esphome.unode_report` with: node 
 | `sensor.battery_unode_gen_01` | `pack_mv` (the SNODE pattern in `docs/snode-compat.md`) |
 | `binary_sensor.online_unode_gen_01` and "Node status" | a report arrived within 6.5 h |
 
+**Watch mode (proposal):** an input_boolean "Generator watch" that the owner turns on when going to sleep with the generator running. While it is on, a stop report (5 V edge) sends a critical push at once, and a missing heartbeat counts as a failure. This needs no extra hardware: the stop is seen by the 5 V edge. Its latency is the time the USB port holds 5 V after the engine stops (test A3). It cannot see an AC trip with the engine still running (decision 4).
+
 Alerts (blueprints `binary_off_for` and `sensor_low` already exist): generator started, generator stopped, **long run** (owner sets the hours), **node overdue** (no report in about 7 h), **starter battery low**, **pack low** (threshold from the discharge curve; the node cuts out near 3.6 V). Push priority and `ttl 0` settings follow the other automations.
 
 The Autonomy allowlist (`docs/autonomy-integration.md`) lists "Vibration pulses per minute" and "WiFi signal" for the generator; they disappear in iteration 2 and the list is updated when it ships. Iteration 1 keeps working until then.
@@ -197,8 +201,11 @@ The Autonomy allowlist (`docs/autonomy-integration.md`) lists "Vibration pulses 
 | Starter battery range | about 0-16 V | divider ratio |
 | Time accuracy | run hours from HA event stamps; node clock a few percent (UNVERIFIED) | RTC without a crystal |
 | Awake time | at most 25 s per wake | watchdog |
+| Engine running, AC tripped | not detected if the USB 5 V stays on | no vibration or AC sense in this iteration (decision 4) |
 
 ## 13. Test plan
+
+Step-by-step bench guide, split into what can be done now at the generator with a meter (Part A), the simplified bench with a XIAO (Part B) and the production circuit (Part C): `docs/poc-generator-c3.md`.
 
 | # | Test | Pass when |
 |---|---|---|
@@ -216,13 +223,14 @@ The Autonomy allowlist (`docs/autonomy-integration.md`) lists "Vibration pulses 
 ## 14. Open decisions for the owner
 
 1. **Field board** (SNODE D44): the bench XIAO's sleep current may decide the budget; a lower-leakage board changes the life estimate.
-2. **Authoritative run hours:** derive them in Home Assistant from event stamps (proposed) or trust the node's total?
-3. **What the generator's USB 5 V really does:** live only while running, or always? This decides whether it is a valid run signal.
-4. **Keep a vibration cross-check?** Powered only during heartbeat wakes it costs little but adds a sensor, a pin and a mounting job.
-5. **Heartbeat interval** (proposed 6 h): shorter means earlier "offline" and a higher budget.
+2. **Authoritative run hours:** DECIDED 2026-12-03 (owner): derived in Home Assistant from event stamps; the node only sends start/stop events.
+3. **What the generator's USB 5 V really does:** DECIDED 2026-12-03 (owner): live only while running, so it is the run signal. UNVERIFIED with a meter on the real unit: check this before building the final node (test G-series).
+4. **Vibration sensor:** DECIDED 2026-12-03 (owner): not in this iteration. Known gap: if the engine keeps running but the AC output trips (overload, fault) and the USB 5 V stays on, the node reports "running". Whether the USB or 12 V port survives such a trip is UNVERIFIED (test A9). A later iteration may add a low-power accelerometer and an AC-present signal (a small charger in a generator AC outlet).
+5. **Heartbeat interval:** DECIDED 2026-12-03 (owner): 6 h (shorter means earlier "offline" and a higher power budget).
 6. **ESP-NOW encryption:** not decided for the SNODE/UNODE packets; the node holds no keys today (Autonomy rule), so confirm what the receiver and radio need.
 7. **Receiver timeline:** UNODE packet handling in the shared receiver is future work; until then iteration 1 over Wi-Fi is the only working path.
 8. **Alert thresholds:** long-run hours, starter-battery low, pack low.
+9. **Heartbeat while running:** DECIDED 2026-12-03 (owner): timer 6 h while 5 V is absent, 30 min while 5 V is present, so a lost stop report is noticed within 30 minutes of a run. Cost: about 8 extra wakes a day for a 4 h run, about 0.12 mAh/day (total about 1.4, still about 5 years, UNVERIFIED until measured).
 
 ## 15. Out of scope
 
