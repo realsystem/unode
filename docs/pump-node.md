@@ -222,9 +222,39 @@ Alerts (blueprints `binary_off_for` and `sensor_low` exist): well low, tank full
 not running in daylight with the tank not full and the well not low** (threshold set by the owner), buffer voltage low at report time. Push priority
 and `ttl 0` follow the other automations.
 
-Autonomy: the allowlist (`docs/autonomy-integration.md`) lists "Pump running" and "Well low"; unavailable at night is correct.
+Autonomy: see section 10. The pump entities are not on the allowlist yet.
 
-## 10. Installation (proposal)
+## 10. Autonomy alignment (`docs/autonomy-integration.md`)
+
+UNODE stays independent: a sensor behind the HA adapter (`adapter:ha`), which reads HA entities against an allowlist. This node follows the same rules as the others.
+
+| Autonomy rule | How the pump node meets it |
+|---|---|
+| Observation node, read-only; nothing acts | The node only looks at the lights and never controls the pump. The setup page (phone hotspot or local Wi-Fi, section 11) is owner-only, behind a login like the camper's `/camper*` pages, reachable **only in setup mode**, and has no buttons that act on the pump. Its images, the camera and any setup control are **not** on the allowlist and no automation may use them |
+| No node keys, no signing on the node | The node holds no Autonomy key and signs nothing. Signing, if ever added, belongs on the Pi at the receiver (the place named in `docs/autonomy-integration.md`, "Open work") |
+| Identity `unode_<purpose>_<nn>` | `unode_pump_01`; observations are `adapter:ha` with `subject` = the HA entity id |
+| **Fresh or invalid** | Entities become **unavailable** when no report arrived for about 3 minutes (proposal: six 30 s windows). A stale "Pump running" is never replayed, at night or in daylight. Within a report, a light the camera could not judge is **unknown**, never "off" (section 7). Silence in daylight raises an alert; silence at night does not, but the entities are unavailable either way |
+| **Say how old** | Each entity carries the attributes `reported_at` (HA stamp when the receiver forwarded the event) and `age_s`; the node's own clock is not valid after every start, so HA stamps the time (section 5) and the node sends only a sequence number and `seconds since start` |
+| Units fixed in the node (SI) | The packet carries millivolts; HA exposes volts. No units other than V and seconds are involved |
+| Node health for mesh peers | `binary_sensor.online_unode_pump_01` and "Node status" are **report freshness**, not a broker last-will (there is no MQTT on this node) |
+| **Trust class** | See below |
+
+**Trust class.** `docs/autonomy-integration.md` says readings about the node's own domain are `trusted` and anything derived from a photo is `untrusted`.
+The pump states are derived from camera frames, and the radio link is not authenticated yet (decision 9 in section 14). Until both are settled, mark all pump
+entities **`untrusted`** in the allowlist (the camera-derived states: Pump running, Tank full, Well low, Pump controller fault, Pump controller state) and treat
+only the node's own health (buffer voltage, Node status) as `trusted`. Mitigations that make a later promotion possible: the reader is a fixed algorithm, not a model;
+no image and no free text leave the node (only light states, voltage, counters); the report carries a confidence value and an "unknown" state; test P7 and P8 compare the states
+with the real controller. Promoting the states to `trusted` is a decision for the owner and for the Autonomy repository, not for this document.
+
+**Allowlist entry to add** to `docs/autonomy-integration.md` (marked "proposed, node not built"):
+
+| Node | Entities (HA names, keep stable) | Meaning | Trust |
+|---|---|---|---|
+| Pump `unode_pump_01` | Pump running, Tank full, Well low, Pump controller fault, Pump controller state | what the controller's lights show | untrusted |
+| | Pump buffer voltage, Node status | supercapacitor stack voltage, report freshness | trusted |
+
+Not on the allowlist: the camera, setup images, setup controls, any free text.
+## 11. Installation (proposal)
 
 1. Panel: south facing, tilted for the site, clean, near the node box (short thick wires from the panel to the node).
 2. Camera: fixed bracket, **no movement between the camera and the controller panel**, a lens hood or shade against direct sun, a lens window
@@ -233,7 +263,7 @@ Autonomy: the allowlist (`docs/autonomy-integration.md`) lists "Pump running" an
 4. Setup mode: phone hotspot or the local Wi-Fi, see the image, adjust the profile regions, store the ESP-NOW channel, then switch to normal.
 5. Check: run the pump through a start and a stop and compare the node's states with what you see.
 
-## 11. Operating limits (all UNVERIFIED until tested; "rated" = manufacturer rating)
+## 12. Operating limits (all UNVERIFIED until tested; "rated" = manufacturer rating)
 
 | Limit | Value | Set by |
 |---|---|---|
@@ -244,7 +274,7 @@ Autonomy: the allowlist (`docs/autonomy-integration.md`) lists "Pump running" an
 | Lights | POWER, PUMP, MPPT, TANK FULL known; ERROR, LOW PWR, WELL LOW unknown | controller behaviour |
 | Awake time | at most about 25 s outside a READ window | watchdog |
 
-## 12. Test plan
+## 13. Test plan
 
 | # | Test | Pass when |
 |---|---|---|
@@ -258,10 +288,10 @@ Autonomy: the allowlist (`docs/autonomy-integration.md`) lists "Pump running" an
 | P8 | Outdoors: sun glare on the label, lens reflections, shade, dawn and dusk, rain, condensation overnight | no false "on", "unknown" when the picture is bad |
 | P9 | ESP-NOW report to the SNODE receiver at the pump spot, cold start with the stored channel; receiver off for a few windows | reports arrive; backlog handling as designed |
 | P10 | Walk test at 90 m: signal margin, and whether the board antenna is enough | RSSI better than about -85 dBm with margin, or external antenna decided |
-| P11 | HA mapping: event to entities, silence outside daylight is not an alert, "dark in daylight" fires | as designed |
+| P11 | HA mapping: event to entities, silence outside daylight is not an alert, "dark in daylight" fires. **Autonomy check:** stop the node and see that the entities become unavailable within about 3 minutes with no replayed value, and that eported_at and ge_s are right | as designed |
 | P12 | Sun-cycle soak: a week on the panel in real weather, count restarts and missed windows | restarts only at dawn and dusk, no loops |
 
-## 13. Open decisions for the owner
+## 14. Open decisions for the owner
 
 1. **Panel size and voltage:** about 3 W, 6 V class (proposed) versus the earlier 10 W / continuous reading plan.
 2. **Reading schedule:** a 6 s window every 30 s (proposed, 0.3 W average) or continuous reading (0.9 W, about a 6-10 W panel).
@@ -274,7 +304,9 @@ Autonomy: the allowlist (`docs/autonomy-integration.md`) lists "Pump running" an
 9. **ESP-NOW encryption:** same open point as the generator node (no keys on the node today).
 10. **Receiver timeline:** UNODE packet handling in the shared receiver is future work; until then the only working path is Wi-Fi + MQTT (iteration 1 style) at the pump, if Wi-Fi reaches it.
 
-## 14. Out of scope
+11. **Trust class for the pump states** (Autonomy): keep them untrusted (proposed, section 10) or promote them to 	rusted after P7 and P8 and an authenticated radio link. This is decided with the Autonomy repository.
+
+## 15. Out of scope
 
 Controlling or starting the pump, any wire on the probe terminals or the controller's board, video over the radio, night operation, a battery,
 freeze or frost detection (the weather station), water level measurement of its own.
