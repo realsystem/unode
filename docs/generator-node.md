@@ -102,6 +102,8 @@ Reused from the SNODE variant B design (`snode` repo `docs/08-node-design.md`, d
 | Enclosure | small sealed box on or beside the generator, off the ground | exhaust and muffler kept away |
 | Wires out | USB-A breakout (5 V and GND only) to the generator's USB port; two wires to the starter battery's sense point | external ports only |
 
+Wiring drawing: `docs/generator-wiring.svg` (PNG copy `docs/generator-wiring.png`). It adds D4/GPIO6 as the pack-divider enable and the resistor values, which are proposals.
+
 Pin map on the XIAO (all UNVERIFIED): D1/GPIO3 = 5 V sense and wake; D2/GPIO4 = starter ADC; D3/GPIO5 = starter divider enable;
 D0/GPIO2 = pack ADC enable or spare (GPIO2 is a strapping pin). Wake-capable pins are GPIO0-GPIO5.
 
