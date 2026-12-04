@@ -70,4 +70,4 @@ Migration done on the owner's HA (the same steps apply to any node you convert):
 
 ## Generator dashboard
 
-`dashboards/generator.json` is a separate dashboard for the generator POC (`/unode-generator`): running, run hours, vibration pulses per minute and raw vibration, node status, Wi-Fi signal, uptime, restart. It shows "unavailable" while the node is powered off.
+`dashboards/generator.json` is a separate dashboard for the generator node (`/unode-generator`). It now shows the ESP32-C3 bench node (entities `unode_gen_bench_*`: 5 V present, starter battery, last wake cause, boot count, a 24 h history). The C3 sleeps and reports at each wake, so read "last updated". The iteration 1 ESP8266 POC node (`unode_generator_poc_*`: run hours, vibration, node status) was removed from the owner's HA on 2026-12-04; its dashboard layout is in git history.

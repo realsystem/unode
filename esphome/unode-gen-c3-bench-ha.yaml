@@ -1,0 +1,116 @@
+# UNODE generator node, ESP32-C3 BENCH firmware that also reports to Home Assistant over Wi-Fi + MQTT.
+# Same wake logic as unode-gen-c3-bench.yaml (docs/poc-generator-c3.md, Part B); on each wake it also connects to Wi-Fi and
+# publishes the report, then sleeps again. Bench use only, USB powered: the real node uses ESP-NOW to the SNODE receiver
+# (docs/generator-node.md), not Wi-Fi, because Wi-Fi costs far too much energy per wake for 3 AA cells.
+# Secrets: esphome/secrets.yaml (git-ignored): wifi_ssid, wifi_password, mqtt_broker, mqtt_user, mqtt_password.
+# Entities (MQTT discovery, device "unode-gen-bench"): "5V present", "Starter battery",
+# "Wake cause", "Boot count" (entity ids start with unode_gen_bench_, so they never mix up with the final "Generator running"
+# etc.). No availability topic: the node sleeps most of the time, so HA keeps the last value; check "last updated".
+# Status: UNVERIFIED until run on the bench. Flash over USB only (no OTA, the board is asleep): python -m esphome upload
+# unode-gen-c3-bench-ha.yaml --device COMx
+
+substitutions:
+  name: unode-gen-bench
+  awake_s: "8"           # stay awake at least this long after each wake
+  heartbeat_s: "120"     # timer wake; production is 21600 (6 h)
+  debounce_ms: "2000"
+  flap_n: "6"
+  flap_window_s: "600"
+  starter_div: "0.2041"  # 100k / (390k + 100k)
+  max_awake_s: "30"      # give up waiting for Wi-Fi/MQTT after this long and sleep anyway
+
+esphome:
+  name: ${name}
+  includes:
+    - unode_gen_bench.h
+  on_boot:
+    priority: 600
+    then:
+      - lambda: genbench::begin(${flap_n}, ${flap_window_s});
+
+esp32:
+  board: seeed_xiao_esp32c3
+  framework:
+    type: esp-idf
+
+logger:
+  hardware_uart: USB_SERIAL_JTAG
+  level: INFO
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  fast_connect: true
+  power_save_mode: none
+
+# No birth / will / shutdown messages: the node is asleep most of the time and that must not show as "unavailable".
+mqtt:
+  broker: !secret mqtt_broker
+  username: !secret mqtt_user
+  password: !secret mqtt_password
+  id: mqtt_client
+  topic_prefix: unode-gen-bench
+  birth_message:
+  will_message:
+  shutdown_message:
+  log_topic:
+
+globals:
+  - id: published
+    type: bool
+    initial_value: "false"
+  - id: published_ms
+    type: uint32_t
+    initial_value: "0"
+
+binary_sensor:
+  - platform: template
+    id: five_v
+    name: "5V present"
+    device_class: power
+
+sensor:
+  - platform: adc
+    id: starter_adc
+    pin: GPIO4
+    attenuation: 12db
+    samples: 16
+    update_interval: 200ms
+    internal: true
+  - platform: template
+    id: starter_v
+    name: "Starter battery"
+    unit_of_measurement: V
+    device_class: voltage
+    accuracy_decimals: 2
+    expire_after: 10min
+  - platform: template
+    id: boot_count
+    name: "Boot count"
+    accuracy_decimals: 0
+
+text_sensor:
+  - platform: template
+    id: wake_cause
+    name: "Wake cause"
+
+interval:
+  - interval: 200ms
+    then:
+      - lambda: |-
+          if (genbench::report_new && !id(published) && id(mqtt_client).is_connected()) {
+            genbench::report_new = false;
+            id(five_v).publish_state(genbench::rep_level == 1);
+            if (!std::isnan(genbench::rep_starter)) id(starter_v).publish_state(genbench::rep_starter);
+            id(boot_count).publish_state(genbench::rep_boot);
+            id(wake_cause).publish_state(genbench::rep_cause);
+            id(published) = true;
+            id(published_ms) = millis();
+            ESP_LOGI("genbench", "PUBLISHED to MQTT at t=%u ms", (unsigned) millis());
+          }
+  - interval: 100ms
+    then:
+      - lambda: |-
+          bool sent = id(published) && (millis() - id(published_ms) > 1500);
+          bool hold = !sent && millis() < ${max_awake_s} * 1000;
+          genbench::step(id(starter_adc).state, ${starter_div}, ${awake_s} * 1000, ${heartbeat_s}, ${debounce_ms}, hold);
