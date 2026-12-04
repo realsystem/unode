@@ -22,6 +22,7 @@ Owner decision, 2026-11-29: UNODE stays **independent**. It is a source of obser
 |---|---|---|
 | Generator `unode_gen_01` | Generator running, Generator run hours, Vibration pulses per minute, Node status, WiFi signal | Running flag, hours counter, vibration rate, MQTT LWT online/offline |
 | Camper `unode_camper_01` | Camper Battery voltage / percentage, PV power/voltage/current, Load power/voltage/current, Charge current, Charging state, Generation today/total, Consumption today, Charge Ah today, Cabin temperature, Cabin humidity, Rover link, Last daily stats, Last photo, SD card, Node status | Solar controller values, cabin DHT11, SD card state |
+| Pump `unode_pump_01` (proposed, node not built; `docs/pump-node.md` section 10) | Pump running, Tank full, Well low, Pump controller fault, Pump controller state (**untrusted**: derived from camera frames, radio not authenticated yet); Pump buffer voltage, Node status (trusted) | Controller indicator lights read by an ESP32-CAM; supercapacitor stack voltage; report freshness (no broker last-will on ESP-NOW nodes) |
 | Soil (SNODE, future) | `sensor.soil_raw_<tree id>`, `sensor.soil_temp_snode_<id>`, `sensor.battery_snode_<id>` | See SNODE docs |
 
 Not on the allowlist: buttons (Take photo, Save stats now, Restart), the camera, text of photo names. Photo content is
@@ -34,7 +35,7 @@ Not on the allowlist: buttons (Take photo, Save stats now, Restart), the camera,
 2. **Say how old.** Stats rows carry date and time. Live camper values have no timestamp yet (UNVERIFIED gap):
    add `live.age_s` or `live.time` to `/camper.json` when the adapter starts to consume it.
 3. **Units fixed in the node**, converted only in HA display (HA shows °F here; the node and the adapter use SI: °C, V, A, W, Wh).
-4. **Trust:** readings about the node's own domain are `trusted`. Anything derived from a photo is `untrusted`.
+4. **Trust:** readings about the node's own domain are `trusted`. Anything derived from a photo is `untrusted` (this includes light states a camera reads from equipment, such as the pump controller's lights, until the owner and the Autonomy repository decide otherwise).
 
 ## Credentials (per node, least privilege)
 - MQTT: one user per node, ACL allows only `unode/<node>/#` (example in `homeassistant/`; rollout on the Pi still to do).

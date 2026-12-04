@@ -30,6 +30,8 @@ Claims are marked VERIFIED (owner, vendor or cited source) or UNVERIFIED (needs 
 
 ## Power (UNVERIFIED arithmetic, from AI-Thinker figures)
 
+Note (2026-12-03): for the pump node this plan is superseded by `docs/pump-node.md` (small panel, supercapacitor buffer, a reading window every 30 s). The figures below stay as the continuous-reading case.
+
 - AI-Thinker: about 180 mA at 5 V with flash off; deep sleep about 6 mA at 5 V; supply 4.75-5.25 V.
 - Continuous in daylight: 0.9 W x 8 h / 0.85 boost efficiency = about 8.5 Wh, plus night sleep
   0.03 W x 16 h = 0.5 Wh, **about 9 Wh/day** (iteration-1 node: about 2.1 Wh/day).
