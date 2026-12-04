@@ -122,7 +122,7 @@ The big item is the board's own sleep current. Options if it misses the target: 
 
 ## 8. Firmware behavior (proposal)
 
-Wake reasons: **5 V edge**, **timer** (heartbeat, default 6 h), **power-on** (first boot or after a battery swap).
+Wake reasons: **5 V edge**, **timer** (heartbeat, default 6 h; 30 min while 5 V is present, decision 9), **power-on** (first boot or after a battery swap).
 
 1. Wake. Read the wake reason, then the 5 V level (debounce 2 s).
 2. Update state: on a start edge store the start time; on a stop edge compute the run length and add it to the total. Keep the state in RTC memory and write it to flash (NVS) on every stop edge and every heartbeat (at most about 10 writes a day, far below flash wear limits).
@@ -230,7 +230,7 @@ Step-by-step bench guide, split into what can be done now at the generator with 
 6. **ESP-NOW encryption:** not decided for the SNODE/UNODE packets; the node holds no keys today (Autonomy rule), so confirm what the receiver and radio need.
 7. **Receiver timeline:** UNODE packet handling in the shared receiver is future work; until then iteration 1 over Wi-Fi is the only working path.
 8. **Alert thresholds:** long-run hours, starter-battery low, pack low.
-9. **Heartbeat while running (proposal, owner to confirm):** timer 6 h while 5 V is absent, 30 min while 5 V is present, so a lost stop report is noticed within 30 minutes of a run. Cost: about 8 extra wakes a day for a 4 h run, about 0.12 mAh/day (total about 1.4, still about 5 years).
+9. **Heartbeat while running:** DECIDED 2026-12-03 (owner): timer 6 h while 5 V is absent, 30 min while 5 V is present, so a lost stop report is noticed within 30 minutes of a run. Cost: about 8 extra wakes a day for a 4 h run, about 0.12 mAh/day (total about 1.4, still about 5 years, UNVERIFIED until measured).
 
 ## 15. Out of scope
 
