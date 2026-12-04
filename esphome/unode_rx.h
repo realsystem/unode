@@ -102,7 +102,7 @@ inline const char *wake_text() {
 // instead of showing an old value as if it were fresh.
 inline void publish_states(mqtt::MQTTClientComponent *c) {
   std::string t = base_topic();
-  char b[160];
+  char b[320];
   // Full report as JSON for HA automations (run hours from the event stamps, resent flag included).
   snprintf(b, sizeof b,
            "{\"seq\":%u,\"flags\":%u,\"running\":%s,\"resent\":%s,\"node_epoch\":%u,\"start_epoch\":%u,\"run_s\":%u,\"runs\":%u,"
