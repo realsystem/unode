@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" width="1000" height="640" font-family="Segoe UI, Arial, sans-serif">
+<title>UNODE generator node bench wiring: XIAO ESP32C3, USB charger and optional starter-battery divider</title>
+<rect width="1000" height="640" fill="#ffffff"/>
+<text x="40" y="32" font-size="22" fill="#1b1b1b" font-weight="700">UNODE generator node: bench wiring (no FETs, no batteries)</text>
+<text x="40" y="52" font-size="13" fill="#555">XIAO ESP32C3 powered from the PC by USB-C. Production circuit: docs/generator-wiring.svg. UNVERIFIED until built.</text>
+<path d="M230,160 H270" fill="none" stroke="#d32f2f" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M330,160 H500" fill="none" stroke="#2e7d32" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M360,160 V175" fill="none" stroke="#2e7d32" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M360,205 V222" fill="none" stroke="#222" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M230,220 H260 V224" fill="none" stroke="#222" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M230,330 H270" fill="none" stroke="#d32f2f" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M330,330 H350" fill="none" stroke="#d32f2f" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M350,330 H420" fill="none" stroke="#d32f2f" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M420,330 V345" fill="none" stroke="#d32f2f" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M420,375 V395" fill="none" stroke="#2e7d32" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M420,390 H500" fill="none" stroke="#2e7d32" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M420,425 V442" fill="none" stroke="#222" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M230,400 H260 V404" fill="none" stroke="#222" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M700,160 H740" fill="none" stroke="#222" stroke-width="3.5" stroke-linejoin="round"/>
+<circle cx="360" cy="160" r="4.5" fill="#2e7d32"/>
+<circle cx="420" cy="390" r="4.5" fill="#2e7d32"/>
+<rect x="500" y="100" width="200" height="440" rx="14" fill="#263238" stroke="#000" stroke-width="3"/>
+<rect x="565" y="92" width="70" height="26" rx="5" fill="#b0bec5" stroke="#546e7a" stroke-width="2"/>
+<text x="600" y="109" font-size="11" fill="#263238" font-weight="700" text-anchor="middle">USB-C</text>
+<text x="600" y="260" font-size="14" fill="#ffffff" font-weight="700" text-anchor="middle">Seeed XIAO ESP32C3</text>
+<text x="600" y="280" font-size="10" fill="#b0bec5" text-anchor="middle">USB-C to the PC: power + serial log</text>
+<text x="515" y="164" font-size="12" fill="#ffffff" font-weight="700">D1 / GPIO3</text>
+<text x="515" y="179" font-size="10" fill="#a5c6d4">5 V sense + WAKE</text>
+<text x="515" y="394" font-size="12" fill="#ffffff" font-weight="700">D2 / GPIO4</text>
+<text x="515" y="409" font-size="10" fill="#a5c6d4">starter ADC (optional)</text>
+<text x="685" y="164" font-size="12" fill="#ffffff" font-weight="700" text-anchor="end">GND</text>
+<g fill="#ffd54f" stroke="#7a5b00" stroke-width="1.5"><circle cx="500" cy="160" r="7"/><circle cx="500" cy="390" r="7"/><circle cx="700" cy="160" r="7"/></g>
+<path d="M740,160 V168 M730,168 H750 M734,173 H746 M738,178 H742" fill="none" stroke="#222" stroke-width="2.5"/>
+<rect x="30" y="100" width="200" height="150" rx="10" fill="#e3f2fd" stroke="#1976d2" stroke-width="2.5"/>
+<text x="130" y="120" font-size="12" fill="#0d47a1" font-weight="700" text-anchor="middle">USB charger (stands in for</text>
+<text x="130" y="135" font-size="12" fill="#0d47a1" font-weight="700" text-anchor="middle">the generator USB port)</text>
+<text x="130" y="172" font-size="11" fill="#0d47a1" text-anchor="middle">USB-A breakout or cut cable:</text>
+<text x="130" y="188" font-size="11" fill="#0d47a1" text-anchor="middle">red +5 V, black GND only</text>
+<text x="130" y="240" font-size="11" fill="#e65100" font-weight="700" text-anchor="middle">switch in the +5 V line = edges</text>
+<text x="220" y="154" font-size="12" fill="#b71c1c" font-weight="700" text-anchor="end">+5 V</text>
+<text x="220" y="226" font-size="12" fill="#222" font-weight="700" text-anchor="end">GND</text>
+<circle cx="230" cy="160" r="6.5" fill="#d32f2f" stroke="#7f0000"/><circle cx="230" cy="220" r="6.5" fill="#333" stroke="#000"/>
+<rect x="270" y="151" width="60" height="18" rx="3" fill="#fff" stroke="#555" stroke-width="2"/>
+<text x="300.0" y="146" font-size="11" fill="#333" text-anchor="middle">220 k</text>
+<rect x="351" y="175" width="18" height="30" rx="3" fill="#fff" stroke="#555" stroke-width="2"/>
+<text x="374" y="194.0" font-size="11" fill="#333">330 k</text>
+<path d="M360,222 V230 M350,230 H370 M354,235 H366 M358,240 H362" fill="none" stroke="#222" stroke-width="2.5"/>
+<path d="M260,224 V232 M250,232 H270 M254,237 H266 M258,242 H262" fill="none" stroke="#222" stroke-width="2.5"/>
+<text x="385" y="150" font-size="10" fill="#2e7d32">about 3.0 V at 5 V in</text>
+<rect x="30" y="290" width="200" height="140" rx="10" fill="#fce4ec" stroke="#c2185b" stroke-width="2.5"/>
+<text x="130" y="310" font-size="12" fill="#880e4f" font-weight="700" text-anchor="middle">OPTIONAL: 9-12 V source</text>
+<text x="130" y="326" font-size="11" fill="#880e4f" text-anchor="middle">(bench supply or 9 V battery)</text>
+<text x="130" y="372" font-size="11" fill="#880e4f" text-anchor="middle">for the starter-ADC test only</text>
+<text x="220" y="324" font-size="14" fill="#b71c1c" font-weight="700" text-anchor="end">+</text>
+<text x="220" y="414" font-size="14" fill="#222" font-weight="700" text-anchor="end">-</text>
+<circle cx="230" cy="330" r="6.5" fill="#d32f2f" stroke="#7f0000"/><circle cx="230" cy="400" r="6.5" fill="#333" stroke="#000"/>
+<rect x="270" y="321" width="60" height="18" rx="3" fill="#fff" stroke="#555" stroke-width="2"/>
+<text x="300.0" y="316" font-size="11" fill="#333" text-anchor="middle">fuse</text>
+<rect x="411" y="345" width="18" height="30" rx="3" fill="#fff" stroke="#555" stroke-width="2"/>
+<text x="434" y="364.0" font-size="11" fill="#333">390 k</text>
+<rect x="411" y="395" width="18" height="30" rx="3" fill="#fff" stroke="#555" stroke-width="2"/>
+<text x="434" y="414.0" font-size="11" fill="#333">100 k</text>
+<path d="M420,442 V450 M410,450 H430 M414,455 H426 M418,460 H422" fill="none" stroke="#222" stroke-width="2.5"/>
+<path d="M260,404 V412 M250,412 H270 M254,417 H266 M258,422 H262" fill="none" stroke="#222" stroke-width="2.5"/>
+<text x="300" y="445" font-size="10" fill="#2e7d32">always on, no FET</text>
+<text x="300" y="459" font-size="10" fill="#2e7d32">about 3.0 V at 14.8 V</text>
+<text x="800" y="110" font-size="11" fill="#333">Grounds: charger GND, 9-12 V -,</text>
+<text x="800" y="124" font-size="11" fill="#333">and XIAO GND are one wire.</text>
+<line x1="40" y1="565" x2="960" y2="565" stroke="#ccc"/>
+<text x="40" y="588" font-size="12" fill="#222">1. Never put 5 V straight on a GPIO: the XIAO pins are 3.3 V logic. The 220 k / 330 k divider keeps D1 near 3.0 V.</text>
+<text x="40" y="608" font-size="12" fill="#222">2. The always-on dividers waste a little current, so this bench wiring cannot measure sleep current (that is Part C, with the FETs).</text>
+<text x="40" y="628" font-size="12" fill="#222">3. Tests B1-B5 and the firmware they need: docs/poc-generator-c3.md. Use the fuse whenever the source is a car battery.</text>
+</svg>

@@ -202,6 +202,8 @@ The Autonomy allowlist (`docs/autonomy-integration.md`) lists "Vibration pulses 
 
 ## 13. Test plan
 
+Step-by-step bench guide, split into what can be done now at the generator with a meter (Part A), the simplified bench with a XIAO (Part B) and the production circuit (Part C): `docs/poc-generator-c3.md`.
+
 | # | Test | Pass when |
 |---|---|---|
 | G1 | Deep-sleep current of the chosen board on 3 cells, meter with 1 µA resolution (SNODE method T2) | about 50 µA or less; if not, choose a lower-leakage board |
