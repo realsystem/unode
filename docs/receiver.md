@@ -10,8 +10,9 @@ Picture of the path: `docs/network.svg`. Board choice and stock: `docs/boards.md
 
 - Joins the site Wi-Fi (2.4 GHz). ESP-NOW then runs on the router's channel; nodes find that channel by channel follow
   (saved channel first, then 1-11). VERIFIED: the node found the receiver on channel 1.
-- Accepts the generator report `0x10` only if it is exactly 26 bytes, version 1, purpose `G`, from the listed node MAC and node
-  number. Everything else of type `0x10` is counted as "Packets rejected"; other types are ignored (the SNODE packets are not handled here).
+- Handles two node families (UNODE generator and SNODE soil nodes). Accepts the generator report `0x10` only if it is exactly 26 bytes, version 1, purpose `G`, from the listed node MAC and node
+  number. Everything else of type `0x10` is counted as "Packets rejected"; other types are ignored.
+- **SNODE (added 2026-12-04):** accepts the report `0x01` (version 1, exactly 17 + 2 x probe-slot-count bytes, at most 20 slots) and the install list `0x02` only from the listed SNODE MAC, grove and node number; anything else of those types is rejected and counted. It replies `0x81` (11 bytes: `[0x81, grove, node, UTC now (4), next wake UTC (4)]`, broadcast) where the next wake is the next of two local times a day (`snode_wake1_h` 5 and `snode_wake2_h` 17, at least 120 s ahead). Local time needs the substitution `snode_tz` (POSIX zone, default `UTC`; set it at flash time with `-s`, the repo does not record the site). A resent report (flag bit 1) only updates the JSON topic. HA device "SNODE F 01" with entities named as the SNODE repo defines: `sensor.battery_snode_f_01`, `sensor.soil_temp_snode_f_01`, `binary_sensor.soil_frozen_snode_f_01` (0.5 C or below), `binary_sensor.online_snode_f_01` (on after a report, unavailable after `snode_expire_s`, 13.5 h), plus link signal, radio channel and report number. The full report, with the raw probe values (-1 = missing), goes to `unode/snode_f_01/report` as JSON; install lists go to `unode/snode_f_01/install`. Mapping slots to tree ids and the per-tree `soil_raw_*` and `soil_moisture_*` entities are HA-side work (`config/probes.yaml` in the SNODE repo), not done.
 - Replies with `0x90` (12 bytes: UTC now and the next heartbeat) as a broadcast. The time comes from SNTP; once set, the clock keeps
   running if the internet sleeps. If it has no time yet it sends no reply and the node keeps its own schedule.
 - Publishes over MQTT (not the ESPHome native API): `unode/gen_01/report` (JSON, not retained) and the state topics; sends MQTT
@@ -59,7 +60,7 @@ Dashboard: UNODE (`/unode-hub`, `homeassistant/dashboards/unode.json`), and the 
 - Handles the generator report only. The SNODE packets (`0x01`, `0x02`, reply `0x81`) are still handled by the separate SNODE receiver POC
   (`snode/firmware/receiver/snode-receiver-poc.yaml`, native API + HA events). Merging them into one firmware is open. The pump report
   `0x11` and its reply `0x91` are not built.
-- The node list holds one MAC. More nodes need a list in the firmware, one entity set per node, and a decision about discovery.
+- The node list holds one generator MAC and one SNODE MAC. More nodes need a list in the firmware, one entity set per node, and a decision about discovery.
 - No encryption or authentication: the MAC list is a filter, not security (open decision 6, `docs/generator-node.md`).
 - The clock depends on SNTP. A cold start while the internet sleeps leaves the receiver without a time until it returns; nodes then
   keep their own schedule and retry hourly.
@@ -78,4 +79,6 @@ Dashboard: UNODE (`/unode-hub`, `homeassistant/dashboards/unode.json`), and the 
 | R5 | A resent report and a duplicate do not change the entities | UNVERIFIED (logic written, not run) |
 | R6 | HA restart: the discovery is sent again, the entities come back after the next report | UNVERIFIED |
 | R7 | 7 days running, no reset; Wi-Fi drop recovery | UNVERIFIED |
+| R9 | SNODE bench sender (no probes) to the receiver: acknowledged, JSON and entities in HA, reply `0x81` with the time and the next wake received by the sender | VERIFIED (bench, 2026-12-04; battery, soil temperature and frozen stay unavailable because the bench sender has no sensors) |
+| R10 | SNODE report with real probes and RTC, install list `0x02`, resent backlog, rejected unknown SNODE MAC | UNVERIFIED |
 | R8 | Range: walk test from the trailer to the generator spot and to the pump | UNVERIFIED |

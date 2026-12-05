@@ -32,8 +32,7 @@ The three C3 boards on hand are enough for now, one each:
 3. the generator node. It is also a sender: it sends the generator report (packet 0x10) over ESP-NOW to the receiver, the same way an
    SNODE sends its report. The difference is only the wake trigger (5 V sense and timer, not an RTC alarm) and the packet type.
 
-In use on 2026-12-04: the receiver (the board that first ran the Part B bench tests) and the generator node. The SNODE sender board has not
-been used yet. More C3 boards (a second SNODE, a spare for the two-chip receiver fallback,
+In use on 2026-12-04: the receiver (the board that first ran the Part B bench tests) and the generator node. The third board is an SNODE bench sender (`snode/firmware/node/snode_bench_c3.yaml`, no probes) reporting to the receiver. More C3 boards (a second SNODE, a spare for the two-chip receiver fallback,
 a spare generator board) are bought later.
 
 ## ESP8266: UNODE control and candidate jobs
@@ -55,5 +54,5 @@ The ESP8266 is not a candidate for a battery node, for ESP-NOW to the receiver, 
 
 ## Not decided
 
-- Merging the SNODE packets into the UNODE receiver (today the SNODE receiver POC is a separate firmware, `docs/receiver.md` section 5).
+- Pump report `0x11` in the receiver, a node list for more than one generator or SNODE, and HA mapping of SNODE slots to tree ids (`docs/receiver.md` section 5).
 - Which other ESP8266 jobs, if any, besides UNODE control.
