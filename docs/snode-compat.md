@@ -15,7 +15,7 @@ that must stay compatible (owner decision, 2026-11-25). The reference copy of th
 - Pump node is about 90 m (~300 ft) from the trailer; SNODE's worst-case link is 105 m.
   UNVERIFIED for the pump site: needs a walk test there.
 - ESP-NOW costs much less energy per report than Wi-Fi + MQTT (SNODE measured about 7.7 mC vs 108.6 mC).
-- The SNODE receiver POC has no UNODE handling. Since 2026-12-04 a separate **UNODE receiver** (`esphome/unode-receiver.yaml`, `docs/receiver.md`) handles `0x10` and replies `0x90`; it does not handle the SNODE packets. The two are not merged yet (open).
+- The SNODE receiver POC has no UNODE handling. Since 2026-12-04 the **UNODE receiver** (`esphome/unode-receiver.yaml`, `docs/receiver.md`) is the one receiver for both projects: it handles `0x10` (reply `0x90`) and the SNODE `0x01`/`0x02` (reply `0x81`) and forwards over MQTT. Bench-verified with a bare-C3 SNODE sender.
 - Iteration 1 UNODE stays on Wi-Fi + MQTT.
 
 ## Packet namespace (byte 0 = type, byte 1 = version)
