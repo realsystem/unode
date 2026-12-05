@@ -132,12 +132,7 @@
             {
               "type": "markdown",
               "content": "The generator node sleeps and reports on a 5 V change and on a heartbeat. Each value shows *unavailable* until its first report arrives, and again if no report arrives for 6.5 hours."
-            }
-          ]
-        },
-        {
-          "type": "grid",
-          "cards": [
+            },
             {
               "type": "heading",
               "heading": "SNODE soil node (snode_f_01)",
