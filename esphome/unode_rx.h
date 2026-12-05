@@ -177,7 +177,6 @@ inline void publish_snode_states(mqtt::MQTTClientComponent *c) {
   if (s.soil != 0x7FFF) {
     snprintf(b, sizeof b, "%.2f", s.soil / 100.0f);
     c->publish(t + "/soil_t", b, 0, false);
-    c->publish(t + "/frozen", s.soil <= 50 ? "ON" : "OFF", 0, false);  // design: frozen at 0.5 C or below
   }
   c->publish(t + "/online", "ON", 0, false);
   c->publish(t + "/wake", (s.flags & 4) ? "install mode (button)" : "scheduled", 0, false);
@@ -266,6 +265,7 @@ inline void publish_states(mqtt::MQTTClientComponent *c) {
   c->publish(t + "/report", b, 0, false);
   if (r.resent) return;  // an old state must not overwrite the current one
   c->publish(t + "/running", (r.flags & 0x04) ? "ON" : "OFF", 0, false);
+  c->publish(t + "/online", "ON", 0, false);
   if (r.starter_mv != 0xFFFF) {
     snprintf(b, sizeof b, "%.2f", r.starter_mv / 1000.0f);
     c->publish(t + "/starter_v", b, 0, false);
@@ -333,9 +333,8 @@ inline void disc_snode_step(mqtt::MQTTClientComponent *c, int i, int expire_s, c
       sdisc(c, "sensor", "soil_temp", "Soil temperature", "soil_temp_" + id, "soil_t",
             ",\"device_class\":\"temperature\",\"unit_of_measurement\":\"\\u00b0C\",\"suggested_display_precision\":1", expire_s, avail);
       break;
-    case 2:
-      sdisc(c, "binary_sensor", "frozen", "Soil frozen", "soil_frozen_" + id, "frozen", ",\"payload_on\":\"ON\",\"payload_off\":\"OFF\"",
-            expire_s, avail);
+    case 2:  // "Soil frozen" was removed from the screen (owner, 2026-12-04): an empty retained config removes the entity
+      c->publish("homeassistant/binary_sensor/" + id + "/frozen/config", "", 0, true);
       break;
     case 3:
       sdisc(c, "binary_sensor", "online", "Online", "online_" + id, "online",
@@ -367,7 +366,14 @@ inline void disc_snode_step(mqtt::MQTTClientComponent *c, int i, int expire_s, c
 }
 
 inline void disc_step(mqtt::MQTTClientComponent *c, int expire_s, const char *avail, int snode_expire_s) {
-  if (disc_idx >= 21) return;
+  if (disc_idx >= 22) return;
+  if (disc_idx == 21) {
+    char oid[40];
+    snprintf(oid, sizeof oid, "online_unode_gen_%02u", (unsigned) allowed_node);
+    disc(c, "binary_sensor", "online", "Online", oid, "online", ",\"device_class\":\"connectivity\",\"payload_on\":\"ON\",\"payload_off\":\"OFF\"", expire_s, avail);
+    disc_idx++;
+    return;
+  }
   if (disc_idx == 20) {
     char gid[40];
     snprintf(gid, sizeof gid, "unode_gen_%02u_clock", (unsigned) allowed_node);

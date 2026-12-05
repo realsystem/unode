@@ -87,6 +87,16 @@
             },
             {
               "type": "tile",
+              "entity": "binary_sensor.online_unode_gen_01",
+              "name": "Online"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.battery_unode_gen_01",
+              "name": "Node battery"
+            },
+            {
+              "type": "tile",
               "entity": "binary_sensor.unode_gen_01_running",
               "name": "Generator running"
             },
@@ -96,11 +106,6 @@
               "name": "Starter battery"
             },
             {
-              "type": "tile",
-              "entity": "sensor.battery_unode_gen_01",
-              "name": "Node battery"
-            },
-            {
               "type": "entities",
               "entities": [
                 {
@@ -108,12 +113,8 @@
                   "name": "Last wake"
                 },
                 {
-                  "entity": "sensor.unode_gen_01_runs",
-                  "name": "Runs counted"
-                },
-                {
-                  "entity": "sensor.unode_gen_01_run_total",
-                  "name": "Run time (node total)"
+                  "entity": "sensor.unode_gen_01_clock",
+                  "name": "Node clock"
                 },
                 {
                   "entity": "sensor.unode_gen_01_rssi",
@@ -128,8 +129,12 @@
                   "name": "Report number"
                 },
                 {
-                  "entity": "sensor.unode_gen_01_clock",
-                  "name": "Node clock"
+                  "entity": "sensor.unode_gen_01_runs",
+                  "name": "Runs counted"
+                },
+                {
+                  "entity": "sensor.unode_gen_01_run_total",
+                  "name": "Run time (node total)"
                 }
               ]
             },
@@ -158,11 +163,6 @@
               "name": "Soil temperature"
             },
             {
-              "type": "tile",
-              "entity": "binary_sensor.soil_frozen_snode_f_01",
-              "name": "Soil frozen"
-            },
-            {
               "type": "entities",
               "entities": [
                 {
@@ -170,12 +170,8 @@
                   "name": "Last wake"
                 },
                 {
-                  "entity": "sensor.snode_f_01_probes",
-                  "name": "Probes reporting"
-                },
-                {
-                  "entity": "sensor.snode_f_01_slots",
-                  "name": "Probe slots"
+                  "entity": "sensor.snode_f_01_clock",
+                  "name": "Node clock"
                 },
                 {
                   "entity": "sensor.snode_f_01_rssi",
@@ -190,14 +186,18 @@
                   "name": "Report number"
                 },
                 {
-                  "entity": "sensor.snode_f_01_clock",
-                  "name": "Node clock"
+                  "entity": "sensor.snode_f_01_probes",
+                  "name": "Probes reporting"
+                },
+                {
+                  "entity": "sensor.snode_f_01_slots",
+                  "name": "Probe slots"
                 }
               ]
             },
             {
               "type": "markdown",
-              "content": "The SNODE sends a report twice a day (05:00 and 17:00 local time); *Online* turns *unavailable* after 13.5 hours without one. The bench sender has no probes, so battery, soil temperature and frozen stay *unavailable* until a real node reports. Raw probe values are in the topic `unode/snode_f_01/report`."
+              "content": "The SNODE sends a report twice a day (05:00 and 17:00 local time); *Online* turns *unavailable* after 13.5 hours without one. The bench sender has no probes, so battery and soil temperature stay *unavailable* until a real node reports. Raw probe values are in the topic `unode/snode_f_01/report`."
             }
           ]
         }
