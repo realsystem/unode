@@ -21,6 +21,7 @@ substitutions:
   snode_node: "1"
   snode_wake1_h: "5"              # local report times (owner: 05:00 and 17:00); needs snode_tz to be the site zone
   snode_wake2_h: "17"
+  snode_test_s: "0"               # bench only: if > 0 the 0x81 reply sets the next SNODE wake to now + this many seconds (0 = 05:00/17:00 schedule)
   snode_tz: "UTC"                # POSIX time zone for the SNODE schedule; set at flash time with -s (not written in the repo)
   snode_expire_s: "48600"       # SNODE entities unavailable after 13.5 h without a report (12 h rhythm + margin)
   gen_heartbeat_s: "21600"        # next heartbeat sent in the reply (6 h); the node uses the shorter of this and its own timer
@@ -103,7 +104,7 @@ espnow:
         }
         if (t.is_valid()) {
           if (kind == 1) rx::make_reply((uint32_t) t.timestamp, ${gen_heartbeat_s});
-          else rx::make_snode_reply((uint32_t) t.timestamp,
+          else rx::make_snode_reply((uint32_t) t.timestamp, ${snode_test_s} > 0 ? (uint32_t) t.timestamp + ${snode_test_s} :
                                     rx::snode_next_wake((uint32_t) t.timestamp, t.hour * 3600u + t.minute * 60u + t.second,
                                                         ${snode_wake1_h}, ${snode_wake2_h}));
           time_t ts = (time_t) t.timestamp;

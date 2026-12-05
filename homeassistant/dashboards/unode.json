@@ -126,6 +126,10 @@
                 {
                   "entity": "sensor.unode_gen_01_seq",
                   "name": "Report number"
+                },
+                {
+                  "entity": "sensor.unode_gen_01_clock",
+                  "name": "Node clock"
                 }
               ]
             },
@@ -162,6 +166,18 @@
               "type": "entities",
               "entities": [
                 {
+                  "entity": "sensor.snode_f_01_wake",
+                  "name": "Last wake"
+                },
+                {
+                  "entity": "sensor.snode_f_01_probes",
+                  "name": "Probes reporting"
+                },
+                {
+                  "entity": "sensor.snode_f_01_slots",
+                  "name": "Probe slots"
+                },
+                {
                   "entity": "sensor.snode_f_01_rssi",
                   "name": "Link signal"
                 },
@@ -172,6 +188,10 @@
                 {
                   "entity": "sensor.snode_f_01_seq",
                   "name": "Report number"
+                },
+                {
+                  "entity": "sensor.snode_f_01_clock",
+                  "name": "Node clock"
                 }
               ]
             },

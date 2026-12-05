@@ -180,6 +180,14 @@ inline void publish_snode_states(mqtt::MQTTClientComponent *c) {
     c->publish(t + "/frozen", s.soil <= 50 ? "ON" : "OFF", 0, false);  // design: frozen at 0.5 C or below
   }
   c->publish(t + "/online", "ON", 0, false);
+  c->publish(t + "/wake", (s.flags & 4) ? "install mode (button)" : "scheduled", 0, false);
+  c->publish(t + "/clock", (s.flags & 1) ? "not set" : "set", 0, false);
+  int valid = 0;
+  for (int i = 0; i < s.n; i++) if (s.raw[i] != 0x7FFF) valid++;
+  snprintf(b, sizeof b, "%d", valid);
+  c->publish(t + "/probes", b, 0, false);
+  snprintf(b, sizeof b, "%u", (unsigned) s.n);
+  c->publish(t + "/slots", b, 0, false);
   snprintf(b, sizeof b, "%d", s.rssi);
   c->publish(t + "/rssi", b, 0, false);
   snprintf(b, sizeof b, "%u", (unsigned) s.ch);
@@ -277,6 +285,7 @@ inline void publish_states(mqtt::MQTTClientComponent *c) {
   snprintf(b, sizeof b, "%u", (unsigned) r.seq);
   c->publish(t + "/seq", b, 0, false);
   c->publish(t + "/wake", wake_text(), 0, false);
+  c->publish(t + "/clock", (r.flags & 1) ? "not set" : "set", 0, false);
 }
 
 // One discovery message: the generator is its own HA device ("UNODE Generator 01"), not part of the receiver's device.
@@ -342,11 +351,30 @@ inline void disc_snode_step(mqtt::MQTTClientComponent *c, int i, int expire_s, c
     case 6:
       sdisc(c, "sensor", "seq", "Report number", id + "_seq", "seq", ",\"entity_category\":\"diagnostic\"", expire_s, avail);
       break;
+    case 7:
+      sdisc(c, "sensor", "wake", "Last wake", id + "_wake", "wake", ",\"entity_category\":\"diagnostic\"", expire_s, avail);
+      break;
+    case 8:
+      sdisc(c, "sensor", "clock", "Node clock", id + "_clock", "clock", ",\"entity_category\":\"diagnostic\"", expire_s, avail);
+      break;
+    case 9:
+      sdisc(c, "sensor", "probes", "Probes reporting", id + "_probes", "probes", "", expire_s, avail);
+      break;
+    case 10:
+      sdisc(c, "sensor", "slots", "Probe slots", id + "_slots", "slots", ",\"entity_category\":\"diagnostic\"", expire_s, avail);
+      break;
   }
 }
 
 inline void disc_step(mqtt::MQTTClientComponent *c, int expire_s, const char *avail, int snode_expire_s) {
-  if (disc_idx >= 16) return;
+  if (disc_idx >= 21) return;
+  if (disc_idx == 20) {
+    char gid[40];
+    snprintf(gid, sizeof gid, "unode_gen_%02u_clock", (unsigned) allowed_node);
+    disc(c, "sensor", "clock", "Generator node clock", gid, "clock", ",\"entity_category\":\"diagnostic\"", expire_s, avail);
+    disc_idx++;
+    return;
+  }
   if (disc_idx >= 9) {
     disc_snode_step(c, disc_idx - 9, snode_expire_s, avail);
     disc_idx++;
