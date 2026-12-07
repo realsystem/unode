@@ -87,6 +87,16 @@
             },
             {
               "type": "tile",
+              "entity": "binary_sensor.online_unode_gen_01",
+              "name": "Online"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.battery_unode_gen_01",
+              "name": "Node battery"
+            },
+            {
+              "type": "tile",
               "entity": "binary_sensor.unode_gen_01_running",
               "name": "Generator running"
             },
@@ -96,11 +106,6 @@
               "name": "Starter battery"
             },
             {
-              "type": "tile",
-              "entity": "sensor.battery_unode_gen_01",
-              "name": "Node battery"
-            },
-            {
               "type": "entities",
               "entities": [
                 {
@@ -108,12 +113,8 @@
                   "name": "Last wake"
                 },
                 {
-                  "entity": "sensor.unode_gen_01_runs",
-                  "name": "Runs counted"
-                },
-                {
-                  "entity": "sensor.unode_gen_01_run_total",
-                  "name": "Run time (node total)"
+                  "entity": "sensor.unode_gen_01_clock",
+                  "name": "Node clock"
                 },
                 {
                   "entity": "sensor.unode_gen_01_rssi",
@@ -126,12 +127,77 @@
                 {
                   "entity": "sensor.unode_gen_01_seq",
                   "name": "Report number"
+                },
+                {
+                  "entity": "sensor.unode_gen_01_runs",
+                  "name": "Runs counted"
+                },
+                {
+                  "entity": "sensor.unode_gen_01_run_total",
+                  "name": "Run time (node total)"
                 }
               ]
             },
             {
               "type": "markdown",
               "content": "The generator node sleeps and reports on a 5 V change and on a heartbeat. Each value shows *unavailable* until its first report arrives, and again if no report arrives for 6.5 hours."
+            },
+            {
+              "type": "heading",
+              "heading": "SNODE soil node (snode_f_01)",
+              "icon": "mdi:sprout"
+            },
+            {
+              "type": "tile",
+              "entity": "binary_sensor.online_snode_f_01",
+              "name": "Online"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.battery_snode_f_01",
+              "name": "Node battery"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.soil_temp_snode_f_01",
+              "name": "Soil temperature"
+            },
+            {
+              "type": "entities",
+              "entities": [
+                {
+                  "entity": "sensor.snode_f_01_wake",
+                  "name": "Last wake"
+                },
+                {
+                  "entity": "sensor.snode_f_01_clock",
+                  "name": "Node clock"
+                },
+                {
+                  "entity": "sensor.snode_f_01_rssi",
+                  "name": "Link signal"
+                },
+                {
+                  "entity": "sensor.snode_f_01_channel",
+                  "name": "Radio channel"
+                },
+                {
+                  "entity": "sensor.snode_f_01_seq",
+                  "name": "Report number"
+                },
+                {
+                  "entity": "sensor.snode_f_01_probes",
+                  "name": "Probes reporting"
+                },
+                {
+                  "entity": "sensor.snode_f_01_slots",
+                  "name": "Probe slots"
+                }
+              ]
+            },
+            {
+              "type": "markdown",
+              "content": "The SNODE sends a report twice a day (05:00 and 17:00 local time); *Online* turns *unavailable* after 13.5 hours without one. The bench sender has no probes, so battery and soil temperature stay *unavailable* until a real node reports. Raw probe values are in the topic `unode/snode_f_01/report`."
             }
           ]
         }

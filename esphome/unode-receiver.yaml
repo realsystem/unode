@@ -16,6 +16,14 @@ substitutions:
   name: unode-rx-01
   gen_mac: "B8:1F:3F:2C:2F:E4"   # the generator node's Wi-Fi STA MAC (node list: others are dropped)
   gen_node: "1"                   # unode_gen_<gen_node>
+  snode_mac: "AC:27:6E:FB:34:50"  # the SNODE sender's Wi-Fi STA MAC (node list; this is the bench sender, change per node)
+  snode_grove: "F"             # SNODE node id snode_<grove>_<num>
+  snode_node: "1"
+  snode_wake1_h: "5"              # local report times (owner: 05:00 and 17:00); needs snode_tz to be the site zone
+  snode_wake2_h: "17"
+  snode_test_s: "0"               # bench only: if > 0 the 0x81 reply sets the next SNODE wake to now + this many seconds (0 = 05:00/17:00 schedule)
+  snode_tz: "UTC"                # POSIX time zone for the SNODE schedule; set at flash time with -s (not written in the repo)
+  snode_expire_s: "48600"       # SNODE entities unavailable after 13.5 h without a report (12 h rhythm + margin)
   gen_heartbeat_s: "21600"        # next heartbeat sent in the reply (6 h); the node uses the shorter of this and its own timer
   expire_s: "23400"               # entities become unavailable after this long without a report (6.5 h)
 
@@ -27,7 +35,9 @@ esphome:
   on_boot:
     priority: -100
     then:
-      - lambda: 'rx::set_allowed("${gen_mac}", ${gen_node});'
+      - lambda: |-
+          rx::set_allowed("${gen_mac}", ${gen_node});
+          rx::set_allowed_snode("${snode_mac}", "${snode_grove}"[0], ${snode_node});
 
 esp32:
   board: seeed_xiao_esp32c3
@@ -50,6 +60,7 @@ wifi:
 time:
   - platform: sntp
     id: sntp_time               # UTC for the node reply; once set, the clock keeps running when the internet sleeps
+    timezone: ${snode_tz}       # only the SNODE schedule uses local time; every timestamp sent or published is UTC
 
 # MQTT, not the native API (UNODE rule). Birth/will: "<name>/status" online/offline; the generator entities depend on it.
 mqtt:
@@ -70,15 +81,32 @@ espnow:
   auto_add_peer: true
   on_receive:
     - lambda: |-
-        if (!rx::handle(info.src_addr, data, size, (int) info.rx_ctrl->rssi)) return;
-        ESP_LOGI("rx", "report seq=%u flags=0x%02X 5V=%s starter=%dmV pack=%dmV run=%us runs=%u rssi=%d ch=%u%s%s",
-                 (unsigned) rx::r.seq, (unsigned) rx::r.flags, (rx::r.flags & 0x04) ? "present" : "absent",
-                 rx::r.starter_mv == 0xFFFF ? -1 : (int) rx::r.starter_mv, rx::r.pack_mv ? (int) rx::r.pack_mv : -1,
-                 (unsigned) rx::r.run_s, (unsigned) rx::r.runs, rx::r.rssi, (unsigned) rx::r.ch,
-                 rx::r.resent ? " (resent)" : "", rx::duplicate ? " (duplicate)" : "");
+        int kind = rx::handle(info.src_addr, data, size, (int) info.rx_ctrl->rssi);
+        if (!kind) return;
         auto t = id(sntp_time).now();
+        bool mq = id(mqtt_client).is_connected();
+        if (kind == 3) {
+          ESP_LOGI("rx", "SNODE install list bus %c: %s", rx::inst_bus, rx::inst_serials.c_str());
+          if (mq) rx::publish_snode_install(id(mqtt_client));
+          return;
+        }
+        if (kind == 1) {
+          ESP_LOGI("rx", "report seq=%u flags=0x%02X 5V=%s starter=%dmV pack=%dmV run=%us runs=%u rssi=%d ch=%u%s%s",
+                   (unsigned) rx::r.seq, (unsigned) rx::r.flags, (rx::r.flags & 0x04) ? "present" : "absent",
+                   rx::r.starter_mv == 0xFFFF ? -1 : (int) rx::r.starter_mv, rx::r.pack_mv ? (int) rx::r.pack_mv : -1,
+                   (unsigned) rx::r.run_s, (unsigned) rx::r.runs, rx::r.rssi, (unsigned) rx::r.ch,
+                   rx::r.resent ? " (resent)" : "", rx::duplicate ? " (duplicate)" : "");
+        } else {
+          ESP_LOGI("rx", "SNODE %s report seq=%u flags=0x%02X battery=%dmV soil=%s slots=%u rssi=%d ch=%u%s%s", rx::snode_id().c_str(),
+                   (unsigned) rx::s.seq, (unsigned) rx::s.flags, rx::s.mv ? (int) rx::s.mv : -1,
+                   rx::s.soil == 0x7FFF ? "na" : "ok", (unsigned) rx::s.n, rx::s.rssi, (unsigned) rx::s.ch,
+                   rx::s.resent ? " (resent)" : "", rx::s_dup ? " (duplicate)" : "");
+        }
         if (t.is_valid()) {
-          rx::make_reply((uint32_t) t.timestamp, ${gen_heartbeat_s});
+          if (kind == 1) rx::make_reply((uint32_t) t.timestamp, ${gen_heartbeat_s});
+          else rx::make_snode_reply((uint32_t) t.timestamp, ${snode_test_s} > 0 ? (uint32_t) t.timestamp + ${snode_test_s} :
+                                    rx::snode_next_wake((uint32_t) t.timestamp, t.hour * 3600u + t.minute * 60u + t.second,
+                                                        ${snode_wake1_h}, ${snode_wake2_h}));
           time_t ts = (time_t) t.timestamp;
           struct tm g;
           gmtime_r(&ts, &g);
@@ -87,7 +115,7 @@ espnow:
           id(last_report).publish_state(tb);
         }
         else ESP_LOGW("rx", "no UTC time yet: no reply, the node keeps its own schedule");
-        if (id(mqtt_client).is_connected()) rx::publish_states(id(mqtt_client));
+        if (mq) { if (kind == 1) rx::publish_states(id(mqtt_client)); else rx::publish_snode_states(id(mqtt_client)); }
         else ESP_LOGW("rx", "MQTT is not connected: report not published");
     - if:
         condition:
@@ -102,7 +130,7 @@ interval:
   - interval: 300ms
     then:
       - lambda: |-
-          if (id(mqtt_client).is_connected()) rx::disc_step(id(mqtt_client), ${expire_s}, "${name}/status");
+          if (id(mqtt_client).is_connected()) rx::disc_step(id(mqtt_client), ${expire_s}, "${name}/status", ${snode_expire_s});
 
 # One status line every 30 s on the USB log (bench help: shows that Wi-Fi, MQTT and the clock are up).
   - interval: 30s
