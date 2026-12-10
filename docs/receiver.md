@@ -58,9 +58,8 @@ Dashboard: UNODE (`/unode-hub`, `homeassistant/dashboards/unode.json`), and the 
 
 ## 5. Limits and open points
 
-- Handles the generator report only. The SNODE packets (`0x01`, `0x02`, reply `0x81`) are still handled by the separate SNODE receiver POC
-  (`snode/firmware/receiver/snode-receiver-poc.yaml`, native API + HA events). Merging them into one firmware is open. The pump report
-  `0x11` and its reply `0x91` are not built.
+- Handles the generator report (`0x10`) and the SNODE packets (`0x01`, `0x02`, reply `0x81`). The old SNODE receiver POC is retired. The pump report
+  `0x11` and its reply `0x91` are not built. The path as a whole: `data-path.md`.
 - The node list holds one generator MAC and one SNODE MAC. More nodes need a list in the firmware, one entity set per node, and a decision about discovery.
 - No encryption or authentication: the MAC list is a filter, not security (open decision 6, `docs/generator-node.md`).
 - The clock depends on SNTP. A cold start while the internet sleeps leaves the receiver without a time until it returns; nodes then

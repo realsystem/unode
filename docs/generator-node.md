@@ -25,7 +25,7 @@ on a real start and stop, the starter and pack readings, battery life, and anyth
 | `esphome/unode-gen-c3-bench.yaml`, `esphome/unode-gen-c3-bench-ha.yaml` | Part B wake-logic test firmware (USB log; and the same with Wi-Fi/MQTT to HA) |
 | `docs/receiver.md` | the UNODE receiver (ESP32-C3): what it does, how to build it, what is verified |
 | `docs/network.svg` | picture of the verified path: generator node, ESP-NOW, receiver, MQTT, Home Assistant |
-| `docs/snode-compat.md` | the SNODE contract: packet types `0x10-0x1F` / `0x90-0x9F`, event `esphome.unode_report`, power terms, what is reused from SNODE |
+| `docs/snode-compat.md` | the SNODE contract: packet types `0x10-0x1F` / `0x90-0x9F`, MQTT topics (`docs/data-path.md`), power terms, what is reused from SNODE |
 | `docs/autonomy-integration.md` | what the Autonomy platform may read from the node (allowlist, fresh-or-invalid rule) |
 | `homeassistant/README.md`, `homeassistant/dashboards/unode.json` | the Home Assistant side and the `/unode-hub` UNODE dashboard (receiver and generator node); blueprints `binary_off_for` and `sensor_low` |
 
@@ -35,7 +35,7 @@ on a real start and stop, the starter and pack readings, battery life, and anyth
 - Never modify the generator: use its external ports only. The starter-battery connector is **sense only, never a power source**.
 - Node id `unode_gen_01` (pattern `unode_<purpose>_<nn>`).
 - Power variant **battery only** (owner, 2026-11-25): primary lithium AA cells, no charging. It wakes on the generator's USB/AC 5 V change and on a timer that also reads the starter battery.
-- Stay compatible with SNODE: ESP-NOW to the shared SNODE receiver, UNODE packet types `0x10-0x1F` and `0x90-0x9F`, event `esphome.unode_report`.
+- Stay compatible with SNODE: ESP-NOW to the shared receiver (the UNODE receiver, `docs/data-path.md`), UNODE packet types `0x10-0x1F` and `0x90-0x9F`; HA gets MQTT topics, not events.
 - Stay independent for Autonomy: the node never signs, never joins a mesh, never acts. Readings are **fresh or marked unavailable**, never replayed.
 - Nothing may depend on the internet (it sleeps for part of the day at the site).
 - Keep the Home Assistant names stable: "Generator running", "Generator run hours", "Node status".
@@ -76,8 +76,8 @@ on a real start and stop, the starter and pack readings, battery life, and anyth
                                                                     ESP32-C3 board (XIAO on the bench)
    deep sleep ~ all the time                                                   |  ESP-NOW (channel follow)
    wakes: 5 V edge, 6 h timer, power-on                                        v
-                                                                  SNODE receiver at the trailer (ESP32)
-                                                                               |  HA event esphome.unode_report
+                                                                  UNODE receiver at the trailer (ESP32-C3)
+                                                                               |  MQTT (unode/gen_01/...)
                                                                                v
                                                               Home Assistant: package -> entities -> alerts
 ```
@@ -175,7 +175,7 @@ Receiver reply type `0x90`, 12 bytes, little-endian: `[0x90, version 1, 'G', nod
 - MQTT discovery creates a separate HA device "UNODE Generator 01" with these entities, which expire after 6.5 h (fresh or unavailable): `binary_sensor.unode_gen_01_running` ("Generator running"), `sensor.unode_gen_01_starter_battery`, `sensor.battery_unode_gen_01` (node pack), `sensor.unode_gen_01_run_total` (node total, a cross-check), `sensor.unode_gen_01_runs`, and diagnostics: last wake, link signal, radio channel, report number. A resent report (flag bit 1) updates only the JSON topic, never the entities, so an old state cannot look current.
 - Not built yet: "Generator run hours" (the HA package), "Node status"/`online_unode_gen_01`, the alerts below. The names in the table keep the design intent; the as-built entity ids are the ones above.
 
-The original design, kept for reference: the receiver turns each packet into the event `esphome.unode_report` with: node id `unode_gen_01`, seq, flags, channel, `pack_mv`, `starter_mv`, `run_s`, `start_epoch`, `runs`, rssi. A package in `homeassistant/packages/generator.yaml` (to write) builds the entities:
+Original design (not used, superseded by the MQTT path above): the receiver would turn each packet into the event `esphome.unode_report` with: node id `unode_gen_01`, seq, flags, channel, `pack_mv`, `starter_mv`, `run_s`, `start_epoch`, `runs`, rssi. A package in `homeassistant/packages/generator.yaml` (to write) builds the entities:
 
 | Entity | From |
 |---|---|
