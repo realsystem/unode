@@ -13,14 +13,13 @@ POC and first versions, not a production bill of materials. Production quantitie
 ## The receiver
 
 - One ESP32-C3 with an external antenna, in the trailer, USB powered. It receives ESP-NOW from the SNODEs and the generator node (the pump
-  node later) and forwards to Home Assistant. Design and packet types: `docs/snode-compat.md`; the SNODE receiver POC is
-  `firmware/receiver/snode-receiver-poc.yaml` in the SNODE repo.
+  node later) and forwards to Home Assistant. Design and packet types: `docs/snode-compat.md`; the old SNODE receiver POC
+  (`firmware/receiver/snode-receiver-poc.yaml` in the SNODE repo) is a retired bench tool: `docs/data-path.md`.
 - **Name (owner decision, 2026-12-04): the receiver is called "unode"**, because it serves as the universal node for the other nodes. The
   project and the repo keep the name UNODE, so the technical docs still say "the receiver" when they mean the role. **Built as:**
   firmware and ESPHome name `unode-rx-01`, HA device "UNODE receiver" (entities `unode_receiver_*`); `unode` alone would clash with the
   MQTT user `unode`. Built and bench-tested on 2026-12-04: `docs/receiver.md`, `esphome/unode-receiver.yaml`.
-- Why the C3: same chip family and toolchain as the senders, a u.FL connector for a roof antenna, listed as a supported board in the
-  SNODE receiver POC. The ESP8266 cannot do ESP-NOW with the ESP32 nodes through ESPHome, and the C5 is the Wi-Fi Guard board.
+- Why the C3: same chip family and toolchain as the senders, a u.FL connector for a roof antenna, also the board of the old SNODE receiver POC. The ESP8266 cannot do ESP-NOW with the ESP32 nodes through ESPHome, and the C5 is the Wi-Fi Guard board.
 - The ESP32-CAM also works as a receiver for a POC (the SNODE POC lists it) but wastes the camera boards, which are the scarce ones.
 
 ## C3 count (owner decision, 2026-12-04: buy more later)

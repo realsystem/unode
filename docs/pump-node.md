@@ -17,8 +17,7 @@ Status: **design only**. There is no pump-node firmware, no power board and no f
   signal, so any added path could make it read "wet" and run the pump dry. The node only looks at the lights. It never touches the probe
   wires, never controls the pump.
 - Node id `unode_pump_01`. Keep the Home Assistant name "Pump running" stable.
-- Stay compatible with SNODE: ESP-NOW to the shared SNODE receiver, UNODE packet types `0x10-0x1F` / `0x90-0x9F`, event
-  `esphome.unode_report` (`docs/snode-compat.md`).
+- Stay compatible with SNODE: ESP-NOW to the shared receiver (the UNODE receiver), UNODE packet types `0x10-0x1F` / `0x90-0x9F`; HA gets MQTT topics, not events (`docs/data-path.md`).
 - Stay independent for Autonomy: the node never signs or acts. Readings are **fresh or marked unavailable**, never replayed.
 - Nothing depends on the internet.
 - Images are for setup only (phone hotspot on site). Only light states cross the radio.
@@ -72,7 +71,7 @@ three lights (ERROR, LOW PWR, WELL LOW), or red.
 | R4 | Run only while the sun is on the panel; night silence is normal | owner |
 | R5 | No wire on the controller's probes or terminals; the camera only looks | RPS tech support, VERIFIED |
 | R6 | Report within about a minute of a change while running (alert delay is the reading interval) | proposal |
-| R7 | ESP-NOW to the SNODE receiver, about 90 m, channel follow; no Wi-Fi association during normal work | owner, SNODE compat |
+| R7 | ESP-NOW to the UNODE receiver, about 90 m, channel follow; no Wi-Fi association during normal work | owner, SNODE compat |
 | R8 | Fresh-or-invalid readings; stable HA names; no keys on the node | Autonomy note |
 | R9 | A phone hotspot or local Wi-Fi mode only for setup: aim the camera, set the profile, see the image | `docs/vision-addon.md` |
 | R10 | Survive rain, dust, sun on the lens, condensation, a cold start in the morning | field |
@@ -95,7 +94,7 @@ three lights (ERROR, LOW PWR, WELL LOW), or red.
  ESP32-CAM (OV2640)  --looks at-->  RPS pump controller front panel (7 lights)
      |  ESP-NOW, channel follow (no Wi-Fi association)
      v
- SNODE receiver at the trailer (ESP32)  ->  HA event esphome.unode_report  ->  entities and alerts
+ UNODE receiver at the trailer (ESP32-C3)  ->  MQTT unode/unode_pump_01/...  ->  entities and alerts
 ```
 
 Part ideas (all UNVERIFIED, not chosen): a buck-boost with a programmable enable threshold, or a supervisor IC plus load switch, and a
@@ -230,7 +229,7 @@ old reports. (The generator report 0x10 does queue and resend, because a stop ev
 
 - Accept only the exact length (28 for version 1), a known purpose and a node number on its list. Count and drop the rest.
 - Drop a duplicate (same boot id and seq) and use the pair to count lost reports.
-- Forward the HA event `esphome.unode_report` with: `node` = `unode_pump_01`, `type` 0x11, `boot_id`, `seq`, `flags`, `channel`, `buffer_mv`, `panel_mv`, the decoded states per
+- Publish over MQTT (topic `unode/unode_pump_01/report`, JSON, as the generator does; `docs/data-path.md`) with: `node` = `unode_pump_01`, `type` 0x11, `boot_id`, `seq`, `flags`, `channel`, `buffer_mv`, `panel_mv`, the decoded states per
   light name, `green_mask`, `red_mask`, `confidence`, `frames`, `window_ds`, `since_start_s`, and the receiver's rssi. HA stamps the arrival time (`reported_at`).
 - Reply 0x91 with the receiver's UTC clock and channel. The receiver has no UNODE handling yet (future work, one firmware for both projects).
 
@@ -241,7 +240,7 @@ case 105 m): UNVERIFIED, needs a walk test at the pump spot, and probably a bett
 An ESP32 sender is required (an ESP8266's unicast was never acknowledged on the SNODE bench).
 ## 9. Home Assistant side (proposal)
 
-A package `homeassistant/packages/pump.yaml` (to write) builds entities from `esphome.unode_report` (node id `unode_pump_01`):
+A package `homeassistant/packages/pump.yaml` (to write) builds entities from the MQTT topic `unode/unode_pump_01/report` (node id `unode_pump_01`; replaces the earlier event design):
 
 | Entity | From |
 |---|---|

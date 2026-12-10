@@ -5,17 +5,16 @@ that must stay compatible (owner decision, 2026-11-25). The reference copy of th
 `docs/11-unode-compat.md` in the SNODE repo (design log D45 there). Change both in the same change set.
 
 ## Independence
-- UNODE never requires the SNODE receiver; it may use it once it exists.
-- SNODE never depends on UNODE (a UNODE may host the receiver function only as an option).
+- Since 2026-12-05 both projects use one receiver, the UNODE receiver (`docs/data-path.md`). The SNODE nodes need only a receiver that speaks their packets; the old SNODE receiver POC is retired.
 - Hardware (owner, 2026-12-04; list: `docs/boards.md`): the owner's 3 ESP32-C3 boards go to the receiver, the UNODE generator node and an SNODE sender (no spare for a second SNODE yet). ESP32-CAM x2 are for the camper and pump nodes, ESP32-C5 x3 for Wi-Fi Guard and other independent projects, ESP8266 x3 for UNODE POC jobs. The receiver is one C3 in the trailer, called "unode" by the owner (it serves the other nodes). The generator node is a sender like an SNODE. More C3 boards are bought later. Neither project depends on the other.
 
 ## Shared radio path (iteration 2: decided by owner, 2026-11-25)
-- UNODE nodes report over ESP-NOW to the SNODE receiver at the trailer (LoRa deferred until both projects are field-tested), with SNODE's channel follow
+- UNODE nodes report over ESP-NOW to the receiver at the trailer (the UNODE receiver) (LoRa deferred until both projects are field-tested), with SNODE's channel follow
   (the node saves its last good channel; on a missed acknowledgement it scans channels 1-11).
 - Pump node is about 90 m (~300 ft) from the trailer; SNODE's worst-case link is 105 m.
   UNVERIFIED for the pump site: needs a walk test there.
 - ESP-NOW costs much less energy per report than Wi-Fi + MQTT (SNODE measured about 7.7 mC vs 108.6 mC).
-- The SNODE receiver POC has no UNODE handling. Since 2026-12-04 the **UNODE receiver** (`esphome/unode-receiver.yaml`, `docs/receiver.md`) is the one receiver for both projects: it handles `0x10` (reply `0x90`) and the SNODE `0x01`/`0x02` (reply `0x81`) and forwards over MQTT. Bench-verified with a bare-C3 SNODE sender.
+- The old SNODE receiver POC had no UNODE handling and is retired. Since 2026-12-04 the **UNODE receiver** (`esphome/unode-receiver.yaml`, `docs/receiver.md`) is the one receiver for both projects: it handles `0x10` (reply `0x90`) and the SNODE `0x01`/`0x02` (reply `0x81`) and forwards over MQTT. Bench-verified with a bare-C3 SNODE sender.
 - Iteration 1 UNODE stays on Wi-Fi + MQTT.
 
 ## Packet namespace (byte 0 = type, byte 1 = version)
@@ -41,7 +40,7 @@ that must stay compatible (owner decision, 2026-11-25). The reference copy of th
   are untrusted for Autonomy (docs/autonomy-integration.md).
 ## HA and IDs
 - Node IDs: `unode_<purpose>_<nn>`, e.g. `unode_gen_01`, `unode_pump_01` (SNODE uses `snode_<grove>_<nn>`).
-- HA event `esphome.unode_report` stays reserved for UNODE packets forwarded by a receiver that uses the ESPHome native API. The UNODE receiver forwards over MQTT instead (the owner's HA does not use the native API): topic `unode/<purpose>_<nn>/report` (JSON) and MQTT discovery for a device "UNODE Generator 01".
+- The HA events `esphome.unode_report`, `esphome.snode_report` and `esphome.snode_install` are not produced. The UNODE receiver forwards over MQTT (the owner's HA does not use the native API): topic `unode/<purpose>_<nn>/report` (JSON) and MQTT discovery for a device "UNODE Generator 01".
 - Iteration-2 entity pattern: `sensor.battery_unode_<id>`, `binary_sensor.online_unode_<id>`.
   Iteration 1 uses MQTT discovery names ("Generator running", "Node status"); aligning them is open.
 
@@ -60,7 +59,7 @@ Proposed, all UNVERIFIED until bench tests; details live in the SNODE repo.
 | `unode_gen` pack | 3x Energizer L91 AA, reverse-polarity P-FET, pack voltage divider read only while awake | D6 variant B, `08-node-design.md` |
 | `unode_gen` wake | **G1 (owner decision):** ESP32-C3 deep sleep, GPIO level wake on the 5 V sense (opposite level armed before sleep) + timer. ~1.3 mAh/day with ESP-NOW, ~5 years on 3x L91 (UNVERIFIED; measure board sleep current with SNODE's T2 method). G2 (SNODE RTC power gating) rejected: needs an edge-detect circuit for multi-day runs, no practical life gain | D11, D23 |
 | `unode_pump` storage | Supercapacitor + TI BQ25570 harvester + TPS61099 boost: fits the light-sensor version; the camera version (~0.9 W) is beyond it: open | D28, D23, variant A |
-| Radio | ESP-NOW to the SNODE receiver, channel follow | D27, D30, D31 |
+| Radio | ESP-NOW to the UNODE receiver, channel follow | D27, D30, D31 |
 | ESP-NOW bench results | ESP32 to ESP32 test, 0 % loss over one hour at 1-3 m, cold-start search about 170 s; clean link to 20 m through walls and a yard, edge near -93 dBm, 30 m mostly lost; router-channel-change test still open | SNODE docs/poc-espnow-bench.md |
 | Receiver | Same receiver firmware gains UNODE packet types 0x10-0x1F (one firmware, not two) | `firmware/receiver/` |
 | Tests | Sleep/off current method (T2), walk-test method (T9/T12) at the pump and generator spots | `05-poc-plan.md` |

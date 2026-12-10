@@ -13,7 +13,7 @@ needs a small bench firmware that still has to be written (see "Firmware needed"
 |---|---|---|---|
 | A | Measure the real generator: USB port, starter battery, a real run | a multimeter, two resistors, a stopwatch, a phone for photos | **now** (you have a similar generator) |
 | B | Bench the wake logic and the sense inputs | XIAO ESP32C3, USB-A breakout or a cut USB cable, a few resistors, a USB charger, optional 9-12 V supply | after A1 and the bench firmware |
-| C | Production circuit: sleep current, flap guard, leakage, cold, ESP-NOW link | the parts in `docs/generator-wiring.svg`, a µA-capable meter, the SNODE receiver | later |
+| C | Production circuit: sleep current, flap guard, leakage, cold, ESP-NOW link | the parts in `docs/generator-wiring.svg`, a µA-capable meter, the UNODE receiver | later |
 
 ## Part A. At the generator, today (no ESP needed)
 
