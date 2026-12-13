@@ -23,6 +23,7 @@ on a real start and stop, the starter and pack readings, battery life, and anyth
 | `esphome/unode-gen-poc.yaml` | iteration 1 firmware (ESP8266) |
 | `esphome/unode-gen-c3.yaml`, `esphome/unode_gen_node.h` | iteration 2 firmware (ESP32-C3, deep sleep, ESP-NOW); bench timings are set with `-s` on the command line |
 | `esphome/unode-gen-c3-bench.yaml`, `esphome/unode-gen-c3-bench-ha.yaml` | Part B wake-logic test firmware (USB log; and the same with Wi-Fi/MQTT to HA) |
+| `docs/shed-tanks.md` | proposal: the same node also reads the shed's two Mopeka Pro Check propane tanks (passive BLE scan on each heartbeat) and an optional shed temperature, new packet `0x12` |
 | `docs/receiver.md` | the UNODE receiver (ESP32-C3): what it does, how to build it, what is verified |
 | `docs/network.svg` | picture of the verified path: generator node, ESP-NOW, receiver, MQTT, Home Assistant |
 | `docs/snode-compat.md` | the SNODE contract: packet types `0x10-0x1F` / `0x90-0x9F`, MQTT topics (`docs/data-path.md`), power terms, what is reused from SNODE |
@@ -255,4 +256,4 @@ Step-by-step bench guide, split into what can be done now at the generator with 
 
 ## 15. Out of scope
 
-Starting or stopping the generator, fuel level, oil or temperature sensing, AC output measurement (the optional "5 V present / AC lost while running" block in the iteration 1 YAML is the only electrical sense here), and anything that signs or acts on its own.
+Starting or stopping the generator, fuel level (except the shed propane tanks, proposed in `docs/shed-tanks.md`), oil or temperature sensing, AC output measurement (the optional "5 V present / AC lost while running" block in the iteration 1 YAML is the only electrical sense here), and anything that signs or acts on its own.
