@@ -24,7 +24,7 @@ that must stay compatible (owner decision, 2026-11-25). The reference copy of th
 | 0x81 | receiver → node | SNODE (time + next wake) |
 | **0x10** | node → receiver | **UNODE**: generator report, 26 bytes (docs/generator-node.md section 9). Bench-verified 2026-12-04 with the UNODE receiver |
 | **0x11** | node → receiver | **UNODE**: pump report, 28 bytes, *proposed* (docs/pump-node.md section 8) |
-| **0x12** | node → receiver | **UNODE**: generator shed tanks (two propane tanks + shed temperature), 26 bytes, *proposed* (docs/shed-tanks.md section 5) |
+| **0x12** | node → receiver | **UNODE**: generator shed tanks (two propane tanks), 24 bytes, *proposed* (docs/shed-tanks.md section 5) |
 | **0x13-0x1F** | node → receiver | **UNODE (reserved)** |
 | **0x90** | receiver → node | **UNODE**: generator reply, 12 bytes: `[0x90, 1, 'G', node, UTC now (4), next heartbeat UTC (4)]`, sent as a broadcast. Bench-verified 2026-12-04 |
 | **0x91** | receiver → node | **UNODE**: pump reply, 11 bytes (boot id and seq echo, UTC now, channel), *proposed* |
