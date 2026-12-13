@@ -24,7 +24,8 @@ that must stay compatible (owner decision, 2026-11-25). The reference copy of th
 | 0x81 | receiver → node | SNODE (time + next wake) |
 | **0x10** | node → receiver | **UNODE**: generator report, 26 bytes (docs/generator-node.md section 9). Bench-verified 2026-12-04 with the UNODE receiver |
 | **0x11** | node → receiver | **UNODE**: pump report, 28 bytes, *proposed* (docs/pump-node.md section 8) |
-| **0x12-0x1F** | node → receiver | **UNODE (reserved)** |
+| **0x12** | node → receiver | **UNODE**: generator shed tanks (two propane tanks + shed temperature), 26 bytes, *proposed* (docs/shed-tanks.md section 5) |
+| **0x13-0x1F** | node → receiver | **UNODE (reserved)** |
 | **0x90** | receiver → node | **UNODE**: generator reply, 12 bytes: `[0x90, 1, 'G', node, UTC now (4), next heartbeat UTC (4)]`, sent as a broadcast. Bench-verified 2026-12-04 |
 | **0x91** | receiver → node | **UNODE**: pump reply, 11 bytes (boot id and seq echo, UTC now, channel), *proposed* |
 | **0x92-0x9F** | receiver → node | **UNODE (reserved)** |
@@ -34,7 +35,7 @@ that must stay compatible (owner decision, 2026-11-25). The reference copy of th
 - Byte 0 = type, byte 1 = version, integers little-endian. A receiver accepts only the exact length of a known version and a source MAC on its node list, and drops
   the rest (the list is a filter, not authentication).
 - Layouts are owned by the UNODE docs named in the table above; any change to a layout, a type number or a rule here is made in both repos together.
-- **Freshness (Autonomy):** the pump report 0x11 is never resent: a missed report is dropped, so an old state is never replayed. The generator report 0x10 may be resent from a
+- **Freshness (Autonomy):** the pump report 0x11 and the shed-tanks report 0x12 are never resent: a missed report is dropped, so an old state is never replayed. The generator report 0x10 may be resent from a
   short backlog (flag bit 1), because a stop event must not be lost; HA stamps the arrival time of every report.
 - The radio link is not authenticated and not encrypted (open decision, see the node docs). Entities derived from a camera reading, such as the pump controller's lights,
   are untrusted for Autonomy (docs/autonomy-integration.md).
