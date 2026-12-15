@@ -1,0 +1,31 @@
+# UNODE network watchdog, PRODUCTION target: ESP32-C3 (Seeed XIAO ESP32C3).
+# Shared settings and entities: unode-wdog-common.yaml. Design, wiring, bench checklist: docs/watchdog-node.md.
+# Same firmware on an ESP32-C5: unode-wdog-c5.yaml.
+#
+# Wiring (relay module IN -> D1/GPIO3; set relay_polarity for the module, most are ACTIVE_LOW):
+#   relay IN  -> D1 (GPIO3)      + 10k pull-up to 3V3 (ACTIVE_LOW) or pull-down to GND (ACTIVE_HIGH) at the IN pin
+#   load      -> relay COM and NC (Normally Closed): not energized = load powered
+# Pins: GPIO3 is not a strapping pin (C3 strapping pins: GPIO2, GPIO8, GPIO9), not a USB pin (GPIO18/19) and not the UART0
+#       boot-log pins (GPIO20/21), so nothing toggles on it during boot. Do not take the relay from D0 (GPIO2), D8 (GPIO8), D9 (GPIO9).
+# Power this node from a supply that does NOT go through the relay (in AP_WATCHDOG mode it would cut itself off).
+
+substitutions:
+  name: unode-wdog-01
+  friendly_name: UNODE Watchdog 01
+  node_id: wdog_01
+  relay_pin: GPIO3                # D1
+  dry_run: "false"
+
+packages:
+  wdog: !include unode-wdog-common.yaml
+
+esp32:
+  board: seeed_xiao_esp32c3
+  framework:
+    type: esp-idf
+  # Hardware (task) watchdog: the loop never blocks, so a hang ends in a panic and a reset after this long. The relay pin goes
+  # back to its inactive level in setup() and the target stays powered (Normally Closed).
+  watchdog_timeout: 15s
+
+logger:
+  hardware_uart: USB_SERIAL_JTAG

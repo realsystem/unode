@@ -1,0 +1,32 @@
+# UNODE network watchdog, BENCH target: ESP8266 (NodeMCU ESP-12E, or a Wemos D1 mini: use board d1_mini).
+# Shared settings and entities: unode-wdog-common.yaml. Design, wiring, bench checklist: docs/watchdog-node.md.
+#
+# Ships in DRY_RUN: the relay pin is never driven active; the onboard LED lights while the relay WOULD be energized.
+# To fire the real relay on the bench: esphome -s dry_run false compile unode-wdog-esp8266.yaml
+#
+# Wiring (relay module IN -> D1/GPIO5; set relay_polarity for the module, most are ACTIVE_LOW):
+#   relay IN  -> D1 (GPIO5)      + 10k pull-up to 3V3 (ACTIVE_LOW) or pull-down to GND (ACTIVE_HIGH) at the IN pin
+#   relay VCC -> 5 V / JD-VCC, GND -> GND (check the module: some need 5 V, not 3V3)
+#   load      -> relay COM and NC (Normally Closed): not energized = load powered
+# Pins: GPIO0, GPIO2, GPIO15 (boot strapping) and GPIO16 (high at boot, wake pulse) are NOT used for the relay.
+#       The status LED is the board's own LED on GPIO2 (D4, active low): nothing external is on that pin.
+
+substitutions:
+  name: unode-wdog-poc
+  friendly_name: UNODE Watchdog POC
+  node_id: wdog_00
+  relay_pin: GPIO5                # D1
+  dry_run: "true"
+
+packages:
+  wdog: !include unode-wdog-common.yaml
+
+esp8266:
+  board: nodemcuv2
+  # Persisted values (power-cycle count, backoff step) are written to flash, not RTC memory.
+  restore_from_flash: true
+
+unode_wdog:
+  status_led_pin:
+    number: GPIO2
+    inverted: true                # the onboard LED is on when the pin is low

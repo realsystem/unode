@@ -1,0 +1,211 @@
+# UNODE network watchdog node: the parts every chip variant shares (package; include it, do not compile it alone).
+# Variants: unode-wdog-esp8266.yaml (bench), unode-wdog-c3.yaml (production), unode-wdog-c5.yaml (same as C3 on an ESP32-C5).
+# Design, wiring (relay Normally Closed), pins and bench checklist: docs/watchdog-node.md.
+# Status: UNVERIFIED until the bench tests in that document pass.
+#
+# What it does: pings one or more LAN targets (and optionally does one HTTP GET). After max_failures failed checks in a row it
+# energizes a relay for off_duration_ms, which cuts the power of the target (router, NVR, ...) and brings it back. Wired
+# Normally Closed, so the target is powered whenever the relay is not energized: also after a reset, a crash or a power loss of this node.
+#
+# Every setting below is a substitution (repo convention: tunables go in `substitutions`). Change them here, in the variant file, or
+# for one build without editing: esphome -s dry_run true -s targets 192.168.1.1,192.168.1.50 compile unode-wdog-c3.yaml
+# Values set in the variant file win over the defaults here.
+
+substitutions:
+  # ---- what to watch ---------------------------------------------------------------------------------------------------------
+  mode: TARGET_CHECK              # TARGET_CHECK: watch a LAN target, never cycle while our own Wi-Fi is down (default)
+                                  # AP_WATCHDOG: watch the AP/router we connect to; cycle it when Wi-Fi stays down
+  targets: "192.168.1.1"          # 1 to 4 LAN IPv4 addresses, comma separated. AP_WATCHDOG may leave it empty (Wi-Fi link only)
+  health_policy: ANY_OK           # ANY_OK: healthy if any target answers. ALL_OK: every target must answer
+  ping_count: "3"                 # echo requests per target and check (one answer is enough)
+  ping_timeout_ms: "1000"
+  # Optional HTTP GET after the ping part passed (catches a target that answers ping but whose web service is hung). 0 = off.
+  http_check_port: "0"
+  http_check_host: ""             # empty = the first target
+  http_check_path: "/"
+  http_check_timeout_ms: "3000"
+  http_fail_status_from: "500"    # HTTP status at or above this counts as a failure; 401 and 404 still mean "alive"
+  # ---- timing ------------------------------------------------------------------------------------------------------------------
+  boot_grace_ms: "300000"         # 5 min: after this node boots and after every power cycle, no checks (let the target boot)
+  check_interval_ms: "60000"      # 60 s between checks
+  max_failures: "3"               # failed checks in a row before a power cycle
+  off_duration_ms: "20000"        # 20 s: relay energized (target unpowered)
+  wifi_fail_timeout_ms: "120000"  # AP_WATCHDOG: Wi-Fi down this long -> cycle the AP
+  # Extra wait (seconds) before the 2nd, 3rd, ... power cycle in a row that did not bring the target back. The last step repeats.
+  backoff_schedule_s: "300,900,1800,3600,7200,14400,21600"   # 5 min, 15 min, 30 min, 1 h, 2 h, 4 h, 6 h (cap)
+  # ---- relay -----------------------------------------------------------------------------------------------------------------
+  relay_polarity: ACTIVE_LOW      # how the relay module is switched on: ACTIVE_LOW (most opto modules) or ACTIVE_HIGH
+  dry_run: "false"                # true: log and blink the status LED, never drive the relay pin active (ESP8266 bench default)
+  node_id: wdog_01                # MQTT topics unode/<node_id>/...; convention unode_<purpose>_<nn>
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [unode_wdog]
+
+logger:
+  level: INFO
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  # The node must not reboot itself because the uplink is gone: that is the situation it handles (TARGET_CHECK: it waits and
+  # reconnects; AP_WATCHDOG: it cycles the AP). ESPHome reconnects on its own; no reboot timeout.
+  reboot_timeout: 0s
+  power_save_mode: none
+  ap:
+    ssid: "UNODE-WDOG-Fallback"
+    password: !secret fallback_password
+
+captive_portal:
+
+mqtt:
+  broker: !secret mqtt_broker
+  username: !secret mqtt_user
+  password: !secret mqtt_password
+  discovery: true
+  topic_prefix: unode/${node_id}
+  reboot_timeout: 0s
+  # The broker publishes "offline" for this node about 1.5 x keepalive after it disappears.
+  keepalive: 15s
+
+preferences:
+  flash_write_interval: 10min
+
+debug:                            # for the "Reset reason" entity below
+
+unode_wdog:
+  id: wd
+  relay_pin: ${relay_pin}
+  relay_polarity: ${relay_polarity}
+  dry_run: ${dry_run}
+  mode: ${mode}
+  targets: "${targets}"
+  health_policy: ${health_policy}
+  ping_count: ${ping_count}
+  ping_timeout_ms: ${ping_timeout_ms}
+  boot_grace_ms: ${boot_grace_ms}
+  check_interval_ms: ${check_interval_ms}
+  max_failures: ${max_failures}
+  off_duration_ms: ${off_duration_ms}
+  wifi_fail_timeout_ms: ${wifi_fail_timeout_ms}
+  backoff_schedule_s: "${backoff_schedule_s}"
+  http_check_port: ${http_check_port}
+  http_check_host: "${http_check_host}"
+  http_check_path: "${http_check_path}"
+  http_check_timeout_ms: ${http_check_timeout_ms}
+  http_fail_status_from: ${http_fail_status_from}
+  rssi_log_interval_ms: 60000
+
+# ---- Entities (HA discovery over MQTT; names are stable, automations may depend on them) ----------------------------------------
+sensor:
+  - platform: template
+    name: "Consecutive failures"
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: |-
+      return id(wd)->failures();
+  - platform: template
+    name: "Power cycles"            # total since the first boot, survives resets
+    accuracy_decimals: 0
+    state_class: total_increasing
+    update_interval: 5s
+    lambda: |-
+      return id(wd)->total_reboots();
+  - platform: template
+    name: "Cycles without recovery"  # backoff step: power cycles in a row that did not bring the target back
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: |-
+      return id(wd)->cycles_since_ok();
+  - platform: template
+    name: "Next event in"           # seconds until the current grace/cycle/backoff ends or the next check starts
+    unit_of_measurement: "s"
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: |-
+      return id(wd)->seconds_to_next_event();
+  - platform: template
+    name: "Next backoff wait"       # extra wait that the next automatic power cycle would sit out
+    unit_of_measurement: "s"
+    accuracy_decimals: 0
+    update_interval: 30s
+    lambda: |-
+      return id(wd)->next_backoff_s();
+  - platform: wifi_signal
+    name: "WiFi signal"
+    update_interval: 60s
+  - platform: uptime
+    name: "Uptime"
+    update_interval: 60s
+
+text_sensor:
+  - platform: template
+    name: "Watchdog state"          # BOOT_GRACE, MONITORING, POWER_CYCLING_OFF, POST_REBOOT_GRACE, BACKOFF
+    update_interval: 2s
+    lambda: |-
+      return std::string(id(wd)->state_name());
+  - platform: template
+    name: "Last power cycle reason" # none, check_failed, wifi_timeout, manual
+    update_interval: 5s
+    lambda: |-
+      return std::string(id(wd)->last_reason_name());
+  - platform: template
+    name: "Last check"
+    update_interval: 5s
+    lambda: |-
+      return id(wd)->last_check_text();
+  - platform: debug
+    reset_reason:
+      name: "Reset reason"          # shows a (hardware/software) watchdog reset after the WDT bench test
+
+binary_sensor:
+  - platform: template
+    name: "Relay energized"         # the target is unpowered right now (DRY_RUN: it would be)
+    lambda: |-
+      return id(wd)->relay_energized();
+  - platform: template
+    name: "Target reachable"        # result of the latest check; unknown after boot and after a power cycle
+    device_class: connectivity
+    lambda: |-
+      if (!id(wd)->have_check()) return {};
+      return id(wd)->last_check_ok();
+  - platform: template
+    name: "Dry run"
+    entity_category: diagnostic
+    lambda: |-
+      return id(wd)->dry_run();
+  # Node connected to MQTT (HA marks it unavailable when the node drops off).
+  - platform: status
+    name: "Node status"
+
+switch:
+  - platform: template
+    name: "Monitoring paused"       # maintenance: no automatic power cycle while on. Always off after a reset (safe default)
+    restore_mode: ALWAYS_OFF
+    lambda: |-
+      return id(wd)->paused();
+    turn_on_action:
+      - lambda: |-
+          id(wd)->set_paused(true);
+    turn_off_action:
+      - lambda: |-
+          id(wd)->set_paused(false);
+
+button:
+  - platform: template
+    name: "Test power cycle"        # runs one full cycle now (grace periods are skipped); honors dry_run; does not touch the backoff
+    on_press:
+      - lambda: |-
+          id(wd)->request_manual_cycle();
+  - platform: restart
+    name: "Restart"
