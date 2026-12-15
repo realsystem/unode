@@ -7,7 +7,7 @@ see them. This folder holds the parts that are the same for every HA and every n
 | Folder | What | Reused by |
 |---|---|---|
 | `blueprints/automation/unode/` | Generic alerts with inputs: `sensor_low.yaml` (number below a limit for N minutes), `binary_off_for.yaml` (binary sensor off for N minutes) | every node type |
-| `packages/` | One file per node type: its helpers (alert switch, limits) and its alerts, made from the blueprints. `camper.yaml` today | one HA per node you own |
+| `packages/` | One file per node type: its helpers (alert switch, limits) and its alerts, made from the blueprints. `camper.yaml` and `wdog.yaml` (network watchdog) today | one HA per node you own |
 | `mosquitto/` | Example ACL for the Home Assistant Mosquitto app (own user and topics per node) | any HA with that app |
 
 What does **not** belong here (keep it in the HA owner's own repo): which HA it is, the notify service of a phone, thresholds chosen for a

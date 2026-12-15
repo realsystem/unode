@@ -1,42 +1,78 @@
 # UNODE network watchdog node: the parts every chip variant shares (package; include it, do not compile it alone).
-# Variants: unode-wdog-esp8266.yaml (bench), unode-wdog-c3.yaml (production), unode-wdog-c5.yaml (same as C3 on an ESP32-C5).
-# Design, wiring (relay Normally Closed), pins and bench checklist: docs/watchdog-node.md.
+# Variants: unode-wdog-esp8266.yaml (bench, Wi-Fi, DRY_RUN), unode-wdog-c3.yaml (production, ESP32-C3 + W5500 Ethernet).
+# The uplink is a separate piece: unode-wdog-wifi.yaml (ESP8266 bench) or the ethernet: block in unode-wdog-c3.yaml.
+# Per-outlet entities: unode-wdog-outlet.yaml (included once per outlet by the variant file).
+# Design, wiring (relays Normally Closed), pins and bench checklist: docs/watchdog-node.md.
 # Status: UNVERIFIED until the bench tests in that document pass.
 #
-# What it does: pings one or more LAN targets (and optionally does one HTTP GET). After max_failures failed checks in a row it
-# energizes a relay for off_duration_ms, which cuts the power of the target (router, NVR, ...) and brings it back. Wired
-# Normally Closed, so the target is powered whenever the relay is not energized: also after a reset, a crash or a power loss of this node.
+# What it does: up to 4 independent outlets. Each pings its own LAN target (and optionally does one HTTP GET). After
+# max_failures failed checks in a row that outlet's relay is energized for off_duration_ms, which cuts the power of what it
+# feeds (router, NVR, ...) and brings it back. Wired Normally Closed, so every load is powered whenever its relay is not
+# energized: also after a reset, a crash or a power loss of this node. At most one relay changes state per
+# stagger_delay_ms (anti-inrush on a small inverter).
 #
-# Every setting below is a substitution (repo convention: tunables go in `substitutions`). Change them here, in the variant file, or
-# for one build without editing: esphome -s dry_run true -s targets 192.168.1.1,192.168.1.50 compile unode-wdog-c3.yaml
+# Every setting below is a substitution (repo convention: tunables go in `substitutions`). Change them here, in the variant file,
+# or for one build without editing: esphome -s o0_enabled true -s o0_target 192.168.1.1 compile unode-wdog-c3.yaml
 # Values set in the variant file win over the defaults here.
 
 substitutions:
-  # ---- what to watch ---------------------------------------------------------------------------------------------------------
-  mode: TARGET_CHECK              # TARGET_CHECK: watch a LAN target, never cycle while our own Wi-Fi is down (default)
-                                  # AP_WATCHDOG: watch the AP/router we connect to; cycle it when Wi-Fi stays down
-  targets: "192.168.1.1"          # 1 to 4 LAN IPv4 addresses, comma separated. AP_WATCHDOG may leave it empty (Wi-Fi link only)
-  health_policy: ANY_OK           # ANY_OK: healthy if any target answers. ALL_OK: every target must answer
-  ping_count: "3"                 # echo requests per target and check (one answer is enough)
+  # ---- defaults for every outlet (an outlet may override the four timers below, see oN_* further down) -----------------------
+  mode: TARGET_CHECK              # TARGET_CHECK: watch a LAN target, never cycle while our own uplink (Ethernet/Wi-Fi) is down (default)
+                                  # AP_WATCHDOG: the outlet feeds the AP/router/switch we connect through; cycle it when our uplink stays down
+  ping_count: "3"                 # echo requests per check (one answer is enough)
   ping_timeout_ms: "1000"
-  # Optional HTTP GET after the ping part passed (catches a target that answers ping but whose web service is hung). 0 = off.
+  # Optional HTTP GET after the ping passed (catches a target that answers ping but whose web service is hung). Port 0 = off.
   http_check_port: "0"
-  http_check_host: ""             # empty = the first target
+  http_check_host: ""             # empty = the outlet's target
   http_check_path: "/"
   http_check_timeout_ms: "3000"
   http_fail_status_from: "500"    # HTTP status at or above this counts as a failure; 401 and 404 still mean "alive"
-  # ---- timing ------------------------------------------------------------------------------------------------------------------
   boot_grace_ms: "300000"         # 5 min: after this node boots and after every power cycle, no checks (let the target boot)
   check_interval_ms: "60000"      # 60 s between checks
   max_failures: "3"               # failed checks in a row before a power cycle
-  off_duration_ms: "20000"        # 20 s: relay energized (target unpowered)
-  wifi_fail_timeout_ms: "120000"  # AP_WATCHDOG: Wi-Fi down this long -> cycle the AP
-  # Extra wait (seconds) before the 2nd, 3rd, ... power cycle in a row that did not bring the target back. The last step repeats.
+  off_duration_ms: "20000"        # 20 s: relay energized (load unpowered)
+  wifi_fail_timeout_ms: "120000"  # AP_WATCHDOG: our uplink down this long -> cycle that outlet ("wifi" = Wi-Fi or Ethernet)
+  # Extra wait (seconds) before the 2nd, 3rd, ... power cycle in a row that did not bring a target back. The last step repeats.
   backoff_schedule_s: "300,900,1800,3600,7200,14400,21600"   # 5 min, 15 min, 30 min, 1 h, 2 h, 4 h, 6 h (cap)
-  # ---- relay -----------------------------------------------------------------------------------------------------------------
+  # ---- whole node ---------------------------------------------------------------------------------------------------------
+  stagger_delay_ms: "5000"        # at most one relay change per 5 s, either direction, across all outlets
+  link_settle_ms: "10000"         # after our uplink comes back: no check for 10 s
+  uplink_reboot_timeout_ms: "600000"  # uplink down 10 min (and no relay energized): restart the node to re-initialise the W5500. 0 = never
+  manual_off_max_ms: "0"          # a manual "off" ends by itself after this long. 0 = held until "on"
   relay_polarity: ACTIVE_LOW      # how the relay module is switched on: ACTIVE_LOW (most opto modules) or ACTIVE_HIGH
-  dry_run: "false"                # true: log and blink the status LED, never drive the relay pin active (ESP8266 bench default)
+  dry_run: "false"                # true: log and blink the status LED, never drive a relay pin active (ESP8266 bench default)
+  http_endpoints: "false"         # ESP32 only: GET /status and /outlet/N/{on,off,reboot} (see unode-wdog-c3.yaml)
+  http_control: "true"            # false: serve only the read-only /status
   node_id: wdog_01                # MQTT topics unode/<node_id>/...; convention unode_<purpose>_<nn>
+  # ---- outlets: set name, target and enabled in the variant file or with -s. The relay pin of each is oN_pin (variant file) ----
+  o0_name: "Outlet 0"
+  o0_enabled: "false"           # a disabled outlet is never driven and never power-cycled; its entities show DISABLED
+  o0_target: ""                 # IPv4 address of what this outlet powers (what to ping)
+  o0_boot_grace_ms: ""          # blank = the default above; or a number to override it for this outlet only
+  o0_check_interval_ms: ""
+  o0_max_failures: ""
+  o0_off_duration_ms: ""
+  o1_name: "Outlet 1"
+  o1_enabled: "false"           # a disabled outlet is never driven and never power-cycled; its entities show DISABLED
+  o1_target: ""                 # IPv4 address of what this outlet powers (what to ping)
+  o1_boot_grace_ms: ""          # blank = the default above; or a number to override it for this outlet only
+  o1_check_interval_ms: ""
+  o1_max_failures: ""
+  o1_off_duration_ms: ""
+  o2_name: "Outlet 2"
+  o2_enabled: "false"           # a disabled outlet is never driven and never power-cycled; its entities show DISABLED
+  o2_target: ""                 # IPv4 address of what this outlet powers (what to ping)
+  o2_boot_grace_ms: ""          # blank = the default above; or a number to override it for this outlet only
+  o2_check_interval_ms: ""
+  o2_max_failures: ""
+  o2_off_duration_ms: ""
+  o3_name: "Outlet 3"
+  o3_enabled: "false"           # a disabled outlet is never driven and never power-cycled; its entities show DISABLED
+  o3_target: ""                 # IPv4 address of what this outlet powers (what to ping)
+  o3_boot_grace_ms: ""          # blank = the default above; or a number to override it for this outlet only
+  o3_check_interval_ms: ""
+  o3_max_failures: ""
+  o3_off_duration_ms: ""
 
 esphome:
   name: ${name}
@@ -55,19 +91,6 @@ ota:
   - platform: esphome
     password: !secret ota_password
 
-wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
-  # The node must not reboot itself because the uplink is gone: that is the situation it handles (TARGET_CHECK: it waits and
-  # reconnects; AP_WATCHDOG: it cycles the AP). ESPHome reconnects on its own; no reboot timeout.
-  reboot_timeout: 0s
-  power_save_mode: none
-  ap:
-    ssid: "UNODE-WDOG-Fallback"
-    password: !secret fallback_password
-
-captive_portal:
-
 mqtt:
   broker: !secret mqtt_broker
   username: !secret mqtt_user
@@ -81,16 +104,20 @@ mqtt:
 preferences:
   flash_write_interval: 10min
 
-debug:                            # for the "Reset reason" entity below
+debug:                            # for the "Reset reason" and "Free heap" entities below
 
 unode_wdog:
   id: wd
-  relay_pin: ${relay_pin}
-  relay_polarity: ${relay_polarity}
+  device: ${name}
   dry_run: ${dry_run}
+  relay_polarity: ${relay_polarity}
+  stagger_delay_ms: ${stagger_delay_ms}
+  link_settle_ms: ${link_settle_ms}
+  uplink_reboot_timeout_ms: ${uplink_reboot_timeout_ms}
+  manual_off_max_ms: ${manual_off_max_ms}
+  http_endpoints: ${http_endpoints}
+  http_control: ${http_control}
   mode: ${mode}
-  targets: "${targets}"
-  health_policy: ${health_policy}
   ping_count: ${ping_count}
   ping_timeout_ms: ${ping_timeout_ms}
   boot_grace_ms: ${boot_grace_ms}
@@ -104,81 +131,61 @@ unode_wdog:
   http_check_path: "${http_check_path}"
   http_check_timeout_ms: ${http_check_timeout_ms}
   http_fail_status_from: ${http_fail_status_from}
-  rssi_log_interval_ms: 60000
+  outlets:
+    - name: "${o0_name}"
+      enabled: ${o0_enabled}
+      target_ip: "${o0_target}"
+      gpio: ${o0_pin}
+      boot_grace_ms: "${o0_boot_grace_ms}"
+      check_interval_ms: "${o0_check_interval_ms}"
+      max_failures: "${o0_max_failures}"
+      off_duration_ms: "${o0_off_duration_ms}"
+    - name: "${o1_name}"
+      enabled: ${o1_enabled}
+      target_ip: "${o1_target}"
+      gpio: ${o1_pin}
+      boot_grace_ms: "${o1_boot_grace_ms}"
+      check_interval_ms: "${o1_check_interval_ms}"
+      max_failures: "${o1_max_failures}"
+      off_duration_ms: "${o1_off_duration_ms}"
+    - name: "${o2_name}"
+      enabled: ${o2_enabled}
+      target_ip: "${o2_target}"
+      gpio: ${o2_pin}
+      boot_grace_ms: "${o2_boot_grace_ms}"
+      check_interval_ms: "${o2_check_interval_ms}"
+      max_failures: "${o2_max_failures}"
+      off_duration_ms: "${o2_off_duration_ms}"
+    - name: "${o3_name}"
+      enabled: ${o3_enabled}
+      target_ip: "${o3_target}"
+      gpio: ${o3_pin}
+      boot_grace_ms: "${o3_boot_grace_ms}"
+      check_interval_ms: "${o3_check_interval_ms}"
+      max_failures: "${o3_max_failures}"
+      off_duration_ms: "${o3_off_duration_ms}"
 
-# ---- Entities (HA discovery over MQTT; names are stable, automations may depend on them) ----------------------------------------
+# ---- Whole-node entities (HA discovery over MQTT; names are stable, automations may depend on them) --------------------------
 sensor:
-  - platform: template
-    name: "Consecutive failures"
-    accuracy_decimals: 0
-    update_interval: 5s
-    lambda: |-
-      return id(wd)->failures();
-  - platform: template
-    name: "Power cycles"            # total since the first boot, survives resets
-    accuracy_decimals: 0
-    state_class: total_increasing
-    update_interval: 5s
-    lambda: |-
-      return id(wd)->total_reboots();
-  - platform: template
-    name: "Cycles without recovery"  # backoff step: power cycles in a row that did not bring the target back
-    accuracy_decimals: 0
-    update_interval: 5s
-    lambda: |-
-      return id(wd)->cycles_since_ok();
-  - platform: template
-    name: "Next event in"           # seconds until the current grace/cycle/backoff ends or the next check starts
-    unit_of_measurement: "s"
-    accuracy_decimals: 0
-    update_interval: 5s
-    lambda: |-
-      return id(wd)->seconds_to_next_event();
-  - platform: template
-    name: "Next backoff wait"       # extra wait that the next automatic power cycle would sit out
-    unit_of_measurement: "s"
-    accuracy_decimals: 0
-    update_interval: 30s
-    lambda: |-
-      return id(wd)->next_backoff_s();
-  - platform: wifi_signal
-    name: "WiFi signal"
-    update_interval: 60s
   - platform: uptime
     name: "Uptime"
     update_interval: 60s
+  - platform: debug
+    free:
+      name: "Free heap"             # watch it on the ESP8266 bench (many entities, little RAM)
+      entity_category: diagnostic
 
 text_sensor:
-  - platform: template
-    name: "Watchdog state"          # BOOT_GRACE, MONITORING, POWER_CYCLING_OFF, POST_REBOOT_GRACE, BACKOFF
-    update_interval: 2s
-    lambda: |-
-      return std::string(id(wd)->state_name());
-  - platform: template
-    name: "Last power cycle reason" # none, check_failed, wifi_timeout, manual
-    update_interval: 5s
-    lambda: |-
-      return std::string(id(wd)->last_reason_name());
-  - platform: template
-    name: "Last check"
-    update_interval: 5s
-    lambda: |-
-      return id(wd)->last_check_text();
   - platform: debug
     reset_reason:
       name: "Reset reason"          # shows a (hardware/software) watchdog reset after the WDT bench test
 
 binary_sensor:
   - platform: template
-    name: "Relay energized"         # the target is unpowered right now (DRY_RUN: it would be)
-    lambda: |-
-      return id(wd)->relay_energized();
-  - platform: template
-    name: "Target reachable"        # result of the latest check; unknown after boot and after a power cycle
+    name: "Uplink"                  # our own Ethernet (link and IP) or Wi-Fi; while it is down nothing is checked or cycled
     device_class: connectivity
     lambda: |-
-      if (!id(wd)->have_check()) return {};
-      return id(wd)->last_check_ok();
+      return id(wd)->link_up();
   - platform: template
     name: "Dry run"
     entity_category: diagnostic
@@ -188,24 +195,6 @@ binary_sensor:
   - platform: status
     name: "Node status"
 
-switch:
-  - platform: template
-    name: "Monitoring paused"       # maintenance: no automatic power cycle while on. Always off after a reset (safe default)
-    restore_mode: ALWAYS_OFF
-    lambda: |-
-      return id(wd)->paused();
-    turn_on_action:
-      - lambda: |-
-          id(wd)->set_paused(true);
-    turn_off_action:
-      - lambda: |-
-          id(wd)->set_paused(false);
-
 button:
-  - platform: template
-    name: "Test power cycle"        # runs one full cycle now (grace periods are skipped); honors dry_run; does not touch the backoff
-    on_press:
-      - lambda: |-
-          id(wd)->request_manual_cycle();
   - platform: restart
     name: "Restart"

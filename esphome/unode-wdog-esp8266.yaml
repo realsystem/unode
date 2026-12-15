@@ -1,29 +1,46 @@
-# UNODE network watchdog, BENCH target: ESP8266 (NodeMCU ESP-12E, or a Wemos D1 mini: use board d1_mini).
-# Shared settings and entities: unode-wdog-common.yaml. Design, wiring, bench checklist: docs/watchdog-node.md.
+# UNODE network watchdog, BENCH target: ESP8266 (NodeMCU ESP-12E, or a Wemos D1 mini: use board d1_mini), Wi-Fi.
+# The production node is unode-wdog-c3.yaml (ESP32-C3 + W5500 Ethernet); this one exercises the same 4-outlet state machine, the
+# stagger and the Home Assistant entities with no relay firing. No HTTP endpoints here (ESP32 only), no Ethernet (ESP32/RP2 only).
+# Shared settings and entities: unode-wdog-common.yaml, unode-wdog-outlet.yaml. Design, wiring, bench checklist: docs/watchdog-node.md.
 #
-# Ships in DRY_RUN: the relay pin is never driven active; the onboard LED lights while the relay WOULD be energized.
-# To fire the real relay on the bench: esphome -s dry_run false compile unode-wdog-esp8266.yaml
+# Ships in DRY_RUN: no relay pin is ever driven active; the onboard LED lights while any relay WOULD be energized.
+# To fire the real relays on the bench: esphome -s dry_run false compile unode-wdog-esp8266.yaml
 #
-# Wiring (relay module IN -> D1/GPIO5; set relay_polarity for the module, most are ACTIVE_LOW):
-#   relay IN  -> D1 (GPIO5)      + 10k pull-up to 3V3 (ACTIVE_LOW) or pull-down to GND (ACTIVE_HIGH) at the IN pin
-#   relay VCC -> 5 V / JD-VCC, GND -> GND (check the module: some need 5 V, not 3V3)
-#   load      -> relay COM and NC (Normally Closed): not energized = load powered
-# Pins: GPIO0, GPIO2, GPIO15 (boot strapping) and GPIO16 (high at boot, wake pulse) are NOT used for the relay.
-#       The status LED is the board's own LED on GPIO2 (D4, active low): nothing external is on that pin.
+# Outlets (relay module IN pins; set relay_polarity for the module, most are ACTIVE_LOW):
+#   0 -> D1 (GPIO5)   1 -> D2 (GPIO4)   2 -> D5 (GPIO14)   3 -> D6 (GPIO12)
+#   each IN pin gets a 10k pull-up to the module's logic VCC (3V3 on a JD-VCC board with its jumper removed; ACTIVE_LOW) or a
+#   pull-down to GND (ACTIVE_HIGH); load on COM and NC.
+# Pins avoided: GPIO0, GPIO2, GPIO15 (boot strapping) and GPIO16 (high at boot, wake pulse). The status LED is the board's own
+# LED on GPIO2 (D4, active low): nothing external is on that pin.
+# Memory: 4 outlets x 11 entities + 7 is a lot for an ESP8266 with MQTT discovery. Watch "Free heap"; if it stays under ~10 kB,
+# delete the o2/o3 lines in `packages:` (their outlets then run without Home Assistant entities).
 
 substitutions:
   name: unode-wdog-poc
   friendly_name: UNODE Watchdog POC
   node_id: wdog_00
-  relay_pin: GPIO5                # D1
   dry_run: "true"
+  o0_pin: GPIO5                   # D1
+  o1_pin: GPIO4                   # D2
+  o2_pin: GPIO14                  # D5
+  o3_pin: GPIO12                  # D6
+  # Bench targets: set what you can switch off (a PC, a phone) and enable the outlet, e.g. -s o0_enabled true -s o0_target 192.168.1.50
+  o0_name: "Bench 0"
+  o1_name: "Bench 1"
+  o2_name: "Bench 2"
+  o3_name: "Bench 3"
 
 packages:
   wdog: !include unode-wdog-common.yaml
+  uplink: !include unode-wdog-wifi.yaml
+  outlet0: !include {file: unode-wdog-outlet.yaml, vars: {n: 0}}
+  outlet1: !include {file: unode-wdog-outlet.yaml, vars: {n: 1}}
+  outlet2: !include {file: unode-wdog-outlet.yaml, vars: {n: 2}}
+  outlet3: !include {file: unode-wdog-outlet.yaml, vars: {n: 3}}
 
 esp8266:
   board: nodemcuv2
-  # Persisted values (power-cycle count, backoff step) are written to flash, not RTC memory.
+  # Persisted values (power-cycle counts, backoff steps) are written to flash, not RTC memory.
   restore_from_flash: true
 
 unode_wdog:

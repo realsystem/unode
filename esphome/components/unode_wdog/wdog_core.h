@@ -1,9 +1,9 @@
 // UNODE network watchdog: the state machine, with no hardware and no ESPHome in it.
 // Design: docs/watchdog-node.md. Host test: tools/wdog-test (g++, fake clock).
 //
-// The relay is wired Normally Closed (NC): relay NOT energized = target load powered. The only state in which the
-// relay is energized is POWER_CYCLING_OFF, and it ends after off_duration_ms. Every other state, a reset and a boot
-// leave the load powered. Nothing here blocks: the caller runs tick() on every loop() and starts the health checks
+// The relay is wired Normally Closed (NC): relay NOT energized = target load powered. The relay is energized in
+// POWER_CYCLING_OFF (ends after off_duration_ms) and in MANUAL_OFF (an owner's hold, ends on command or at the optional cap).
+// Every other state, a reset and a boot leave the load powered. Nothing here blocks: the caller runs tick() on every loop() and starts the health checks
 // that check_wanted() asks for. All times are millis() values (uint32_t, wrap-safe: only differences are compared).
 #pragma once
 #include <stddef.h>
@@ -17,6 +17,7 @@ enum State : uint8_t {
   POWER_CYCLING_OFF,  // relay energized (target unpowered) for off_duration_ms
   POST_REBOOT_GRACE,  // after a power cycle: give the target time to boot, no checks
   BACKOFF,            // the target is still down after a cycle: wait before the next one (checks go on)
+  MANUAL_OFF,         // owner command: relay held energized (load off) until released; no checks, no automatic action
 };
 
 enum Mode : uint8_t {
@@ -33,6 +34,7 @@ inline const char *state_name(State s) {
     case POWER_CYCLING_OFF: return "POWER_CYCLING_OFF";
     case POST_REBOOT_GRACE: return "POST_REBOOT_GRACE";
     case BACKOFF: return "BACKOFF";
+    case MANUAL_OFF: return "MANUAL_OFF";
   }
   return "?";
 }
@@ -59,6 +61,13 @@ struct Config {
   // Extra wait before the 2nd, 3rd, ... consecutive cycle that did not bring the target back. The last step repeats.
   uint32_t backoff_ms[MAX_BACKOFF_STEPS] = {300000, 900000, 1800000, 3600000, 7200000, 14400000, 21600000, 0};
   uint8_t backoff_n = 7;
+  // After our own uplink comes back, wait this long before the next check (ARP, switch learning, DHCP settle).
+  uint32_t link_settle_ms = 0;
+  // true: the glue code applies the relay itself (it may delay that, e.g. to stagger outlets) and confirms it with
+  // energized_confirmed(); the off time is counted from the confirmation. false: the core counts from the decision.
+  bool gate_energize = false;
+  // MANUAL_OFF ends by itself after this long (0 = until released).
+  uint32_t manual_off_max_ms = 0;
 };
 
 class Core {
@@ -74,6 +83,7 @@ class Core {
     check_inflight_ = false;
     armed_ = false;
     paused_ = false;
+    off_pending_ = false;
     wifi_up_ = true;
     wifi_down_since_ = now;
     next_check_ = now;
@@ -92,6 +102,10 @@ class Core {
   void tick(uint32_t now, bool wifi_up) {
     now_ = now;
     if (wifi_up) {
+      if (!wifi_up_ && cfg_.link_settle_ms != 0) {  // came back just now: no check for a moment
+        const uint32_t t = now + cfg_.link_settle_ms;
+        if ((int32_t) (t - next_check_) > 0) next_check_ = t;
+      }
       wifi_up_ = true;
     } else if (wifi_up_) {  // went down just now
       wifi_up_ = false;
@@ -116,7 +130,12 @@ class Core {
         break;
 
       case POWER_CYCLING_OFF:
-        if (elapsed_(now, state_since_) >= cfg_.off_duration_ms) enter_(POST_REBOOT_GRACE, now);
+        if (!off_pending_ && elapsed_(now, state_since_) >= cfg_.off_duration_ms) enter_(POST_REBOOT_GRACE, now);
+        break;
+
+      case MANUAL_OFF:
+        if (!off_pending_ && cfg_.manual_off_max_ms != 0 && elapsed_(now, state_since_) >= cfg_.manual_off_max_ms)
+          enter_(POST_REBOOT_GRACE, now);
         break;
 
       case BACKOFF:
@@ -185,9 +204,36 @@ class Core {
   // ---- commands ---------------------------------------------------------------------------------------------------
   // Test or manual power cycle, from any state except a cycle already running. Does not touch the backoff.
   bool manual_cycle(uint32_t now) {
-    if (state_ == POWER_CYCLING_OFF) return false;
+    if (state_ == POWER_CYCLING_OFF || state_ == MANUAL_OFF) return false;
     start_cycle_(now, REASON_MANUAL);
     return true;
+  }
+  // Owner command "off": hold the relay energized (load unpowered) until release_hold(). Not counted as a power cycle,
+  // does not touch the backoff. From a running power cycle it just turns that cycle into a hold.
+  void hold_off(uint32_t now) {
+    if (state_ == MANUAL_OFF) return;
+    const bool already_on = state_ == POWER_CYCLING_OFF && !off_pending_;
+    enter_(MANUAL_OFF, now);
+    last_reason_ = REASON_MANUAL;
+    off_pending_ = !already_on && cfg_.gate_energize;
+    failures_ = 0;
+    check_inflight_ = false;
+    drop_result_ = false;
+    have_check_ = false;
+    persist_dirty_ = true;
+  }
+  // Owner command "on": release the hold; the load boots, so a grace period follows. False if not held.
+  bool release_hold(uint32_t now) {
+    if (state_ != MANUAL_OFF) return false;
+    off_pending_ = false;
+    enter_(POST_REBOOT_GRACE, now);
+    return true;
+  }
+  // The glue code actually energized the relay now (see Config::gate_energize): the off time starts here.
+  void energized_confirmed(uint32_t now) {
+    if (!off_pending_ || !relay_on()) return;
+    off_pending_ = false;
+    state_since_ = now;
   }
   // Maintenance: no automatic cycles while paused. A cycle already running still finishes (the relay never sticks on).
   void set_paused(bool paused, uint32_t now) {
@@ -205,7 +251,9 @@ class Core {
   }
 
   // ---- outputs and diagnostics ------------------------------------------------------------------------------------
-  bool relay_on() const { return state_ == POWER_CYCLING_OFF; }
+  // The relay should be energized (load unpowered). With gate_energize the glue code may apply it a little later.
+  bool relay_on() const { return state_ == POWER_CYCLING_OFF || state_ == MANUAL_OFF; }
+  bool energize_pending() const { return off_pending_; }
   State state() const { return state_; }
   Reason last_reason() const { return last_reason_; }
   uint8_t failures() const { return failures_; }
@@ -224,6 +272,7 @@ class Core {
       case BOOT_GRACE:
       case POST_REBOOT_GRACE: until = state_since_ + cfg_.boot_grace_ms; break;
       case POWER_CYCLING_OFF: until = state_since_ + cfg_.off_duration_ms; break;
+      case MANUAL_OFF: until = cfg_.manual_off_max_ms != 0 ? state_since_ + cfg_.manual_off_max_ms : now; break;
       case BACKOFF: until = backoff_until_; break;
       case MONITORING: until = next_check_; break;
     }
@@ -261,6 +310,7 @@ class Core {
 
   void start_cycle_(uint32_t now, Reason why) {
     enter_(POWER_CYCLING_OFF, now);
+    off_pending_ = cfg_.gate_energize;
     total_reboots_++;
     last_reason_ = why;
     if (why != REASON_MANUAL) {
@@ -294,6 +344,7 @@ class Core {
   bool have_check_ = false;
   bool last_check_ok_ = false;
   bool persist_dirty_ = false;
+  bool off_pending_ = false;  // decided to energize, not applied yet (gate_energize)
 };
 
 }  // namespace wdog_core
