@@ -1,0 +1,105 @@
+# HA settings and alerts of the UNODE network watchdog (design: docs/watchdog-node.md).
+# Entities come from the node's MQTT discovery; this package adds one helper and three alerts. Install: homeassistant/README.md.
+# Status: UNVERIFIED until loaded in HA.
+#
+# Entity ids: HA builds them as <device name>_<entity name>; the device of unode-wdog-02.yaml is "UNODE Watchdog 02", so
+# "Outlet 0 power cycles" is sensor.unode_watchdog_02_outlet_0_power_cycles (same rule as the camper, VERIFIED there; UNVERIFIED for this node).
+# If yours differ, edit them here only. The outlet NAMES (Router, NVR, ...) are in the node's firmware settings, not in entity ids.
+# The same facts are also in the node's local JSON: GET http://<node>/status.
+
+input_boolean:
+  wdog_alerts_on:
+    name: Watchdog alerts on
+    initial: true
+
+automation:
+  # The node is wired Ethernet and always on: unavailable for 10 minutes means the node, its cable, its switch or the broker is down.
+  # (A watchdog behind the very switch it is about to cycle cannot report that; this alert says "go and look".)
+  - id: wdog_node_offline
+    alias: Watchdog node offline
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.unode_watchdog_02_node_status
+        to: unavailable
+        for: "00:10:00"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.wdog_alerts_on
+        state: "on"
+    actions:
+      - action: notify.notify
+        data:
+          title: Watchdog node offline
+          message: The UNODE watchdog has been unreachable for 10 minutes. Its loads stay powered (Normally Closed), but nothing is being watched.
+          data: {ttl: 0, priority: high}
+
+  # An outlet was power-cycled (the counter went up).
+  - id: wdog_outlet_cycled
+    alias: Watchdog power-cycled an outlet
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id:
+          - sensor.unode_watchdog_02_outlet_0_power_cycles
+          - sensor.unode_watchdog_02_outlet_1_power_cycles
+          - sensor.unode_watchdog_02_outlet_2_power_cycles
+          - sensor.unode_watchdog_02_outlet_3_power_cycles
+    conditions:
+      - condition: state
+        entity_id: input_boolean.wdog_alerts_on
+        state: "on"
+      - condition: template
+        value_template: >-
+          {{ trigger.from_state is not none and trigger.from_state.state not in ['unknown', 'unavailable']
+             and trigger.to_state.state | int(0) > trigger.from_state.state | int(0) }}
+    actions:
+      - action: notify.notify
+        data:
+          title: Watchdog power-cycled an outlet
+          message: >-
+            {{ trigger.to_state.name }}: now {{ trigger.to_state.state }} power cycles in total.
+            Why: see "last power cycle reason" of the same outlet.
+
+  # A power cycle in a row did not bring the target back: the watchdog is backing off, a person has to look.
+  - id: wdog_outlet_not_recovering
+    alias: Watchdog outlet not recovering
+    mode: queued
+    triggers:
+      - trigger: numeric_state
+        entity_id:
+          - sensor.unode_watchdog_02_outlet_0_cycles_without_recovery
+          - sensor.unode_watchdog_02_outlet_1_cycles_without_recovery
+          - sensor.unode_watchdog_02_outlet_2_cycles_without_recovery
+          - sensor.unode_watchdog_02_outlet_3_cycles_without_recovery
+        above: 2
+    conditions:
+      - condition: state
+        entity_id: input_boolean.wdog_alerts_on
+        state: "on"
+    actions:
+      - action: notify.notify
+        data:
+          title: Watchdog outlet not recovering
+          message: >-
+            {{ trigger.to_state.name }} is at {{ trigger.to_state.state }}. Power cycles did not bring the target back;
+            the watchdog now waits longer between cycles.
+          data: {ttl: 0, priority: high}
+
+# ---- Optional: the node's own HTTP control (instead of the MQTT switches and buttons) -----------------------------------------
+# /outlet/{0..3}/on|off|reboot is behind the node's web_server password. Put the real password in HA's secrets.yaml, never in git.
+# `rest_command` speaks only basic auth: build the node with -s http_auth_type basic (the password is then clear text on the LAN).
+# `command_line` with curl can do digest (the default): curl --digest.
+#
+# rest_command:
+#   wdog_reboot:
+#     url: "http://unode-wdog-02.local/outlet/{{ outlet }}/reboot"
+#     method: post
+#     username: !secret wdog_http_user
+#     password: !secret wdog_http_password
+#     timeout: 5
+#
+# For digest (the default), a shell script or an HA "shell_command" that runs
+#   curl -fsS --digest -u "$WDOG_USER:$WDOG_PASS" -X POST http://unode-wdog-02.local/outlet/0/reboot
+# works; keep the credentials out of the YAML. Read-only state needs no password: GET http://unode-wdog-02.local/status
+# (JSON: outlets[n].state, relay_energized, target_ok, failures, reboots, ...).

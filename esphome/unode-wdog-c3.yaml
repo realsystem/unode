@@ -1,31 +1,75 @@
-# UNODE network watchdog, PRODUCTION target: ESP32-C3 (Seeed XIAO ESP32C3).
-# Shared settings and entities: unode-wdog-common.yaml. Design, wiring, bench checklist: docs/watchdog-node.md.
-# Same firmware on an ESP32-C5: unode-wdog-c5.yaml.
+# UNODE network watchdog, PRODUCTION target: ESP32-C3 + W5500 SPI Ethernet + 4 independent Normally Closed outlets.
+# Shared settings and entities: unode-wdog-common.yaml, unode-wdog-outlet.yaml. Design, wiring, bench checklist: docs/watchdog-node.md.
+# Bench twin (same state machine, no relays fired): unode-wdog-esp8266.yaml. UNVERIFIED until the bench tests in the doc pass.
 #
-# Wiring (relay module IN -> D1/GPIO3; set relay_polarity for the module, most are ACTIVE_LOW):
-#   relay IN  -> D1 (GPIO3)      + 10k pull-up to 3V3 (ACTIVE_LOW) or pull-down to GND (ACTIVE_HIGH) at the IN pin
-#   load      -> relay COM and NC (Normally Closed): not energized = load powered
-# Pins: GPIO3 is not a strapping pin (C3 strapping pins: GPIO2, GPIO8, GPIO9), not a USB pin (GPIO18/19) and not the UART0
-#       boot-log pins (GPIO20/21), so nothing toggles on it during boot. Do not take the relay from D0 (GPIO2), D8 (GPIO8), D9 (GPIO9).
-# Power this node from a supply that does NOT go through the relay (in AP_WATCHDOG mode it would cut itself off).
+# Board: a C3 board that brings out GPIO0 and GPIO1 (e.g. ESP32-C3-DevKitM-1). The Seeed XIAO ESP32C3 does NOT: its pads are
+# GPIO2-10, 20, 21 (ESPHome's board table has no D-number for GPIO0/1), so on a XIAO move outlets 0 and 1 to free pads.
+#
+# Pins (GPIO numbers; none is a strapping pin GPIO2/8/9, flash GPIO11-17, USB GPIO18/19 or UART0 GPIO20/21):
+#   W5500:   SCK GPIO4, MISO GPIO5, MOSI GPIO6, CS GPIO7. RST: tied to EN (or an RC reset) on the module. INT: not wired,
+#            ESPHome polls the chip (every 10 ms by default). 3V3 and GND from the board; check the module's current draw.
+#   Outlets: 0 = GPIO0, 1 = GPIO1, 2 = GPIO3, 3 = GPIO10. Each relay IN gets a 10k pull-up to the module's logic VCC (ACTIVE_LOW)
+#            or a 10k pull-down to GND (ACTIVE_HIGH): from reset until setup() runs the GPIO floats, the resistor holds the relay off.
+#            JD-VCC opto boards: remove the VCC-JD-VCC jumper, VCC = 3V3 (so a 3.3 V GPIO high really is "off"), JD-VCC = 5 V relay supply.
+#   Load on COM and NC (Normally Closed): relay released = load powered, also with this node unpowered or crashed.
+# Power this node from a supply that does NOT go through any of its relays, and not from the switch you may cycle.
+#
+# Set the outlets: esphome -s o0_enabled true -s o0_target 192.168.1.1 -s o0_name Router compile unode-wdog-c3.yaml
+# (or edit the substitutions below). Every outlet ships DISABLED: nothing is power-cycled until you enable it on purpose.
 
 substitutions:
-  name: unode-wdog-01
-  friendly_name: UNODE Watchdog 01
-  node_id: wdog_01
-  relay_pin: GPIO3                # D1
+  name: unode-wdog-02
+  friendly_name: UNODE Watchdog 02
+  node_id: wdog_02
   dry_run: "false"
+  board: esp32-c3-devkitm-1       # the pin map above needs GPIO0 and GPIO1
+  logger_uart: UART0              # a board with native USB only (SuperMini, XIAO): -s logger_uart USB_SERIAL_JTAG
+  http_endpoints: "true"
+  http_auth_type: digest          # HA rest_command only speaks basic: -s http_auth_type basic (then the password is clear text on the LAN)
+  eth_clock_speed: 20MHz          # conservative for jumper wires; ESPHome's default is 26.67 MHz
+  o0_pin: GPIO0
+  o1_pin: GPIO1
+  o2_pin: GPIO3
+  o3_pin: GPIO10
 
 packages:
   wdog: !include unode-wdog-common.yaml
+  outlet0: !include {file: unode-wdog-outlet.yaml, vars: {n: 0}}
+  outlet1: !include {file: unode-wdog-outlet.yaml, vars: {n: 1}}
+  outlet2: !include {file: unode-wdog-outlet.yaml, vars: {n: 2}}
+  outlet3: !include {file: unode-wdog-outlet.yaml, vars: {n: 3}}
 
 esp32:
-  board: seeed_xiao_esp32c3
+  board: ${board}
   framework:
     type: esp-idf
-  # Hardware (task) watchdog: the loop never blocks, so a hang ends in a panic and a reset after this long. The relay pin goes
-  # back to its inactive level in setup() and the target stays powered (Normally Closed).
+  # Hardware (task) watchdog: the loop never blocks, so a hang ends in a panic and a reset after this long. Every relay pin
+  # goes back to its inactive level in setup() and every load stays powered (Normally Closed).
   watchdog_timeout: 15s
 
 logger:
-  hardware_uart: USB_SERIAL_JTAG
+  hardware_uart: ${logger_uart}
+
+# DHCP by default. ESPHome has no "DHCP, then a static fallback": for a fixed address uncomment manual_ip (then there is no DHCP).
+ethernet:
+  type: W5500
+  clk_pin: GPIO4
+  miso_pin: GPIO5
+  mosi_pin: GPIO6
+  cs_pin: GPIO7
+  clock_speed: ${eth_clock_speed}
+  # manual_ip:
+  #   static_ip: 192.168.1.60
+  #   gateway: 192.168.1.1
+  #   subnet: 255.255.255.0
+  #   dns1: 192.168.1.1
+
+# Local HTTP: GET /status (no password; the UNODE Monitor app and HA read it) and GET|POST /outlet/{0..3}/on|off|reboot
+# (this password). The web_server page itself is a bonus; local: true keeps it working without internet.
+web_server:
+  port: 80
+  local: true
+  auth:
+    type: ${http_auth_type}
+    username: !secret wdog_http_user
+    password: !secret wdog_http_password

@@ -1,0 +1,86 @@
+# UNODE network watchdog: the entities of ONE outlet (package; the variant file includes it once per outlet with vars: {n: 0..3}).
+# Names are stable (HA automations may depend on them): "Outlet <n> <what>". The same facts are in GET /status on the ESP32.
+
+sensor:
+  - platform: template
+    name: "Outlet ${n} consecutive failures"
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: |-
+      return id(wd)->outlet_failures(${n});
+  - platform: template
+    name: "Outlet ${n} power cycles"            # total since the first boot, survives resets
+    accuracy_decimals: 0
+    state_class: total_increasing
+    update_interval: 5s
+    lambda: |-
+      return id(wd)->outlet_total_reboots(${n});
+  - platform: template
+    name: "Outlet ${n} cycles without recovery" # backoff step: power cycles in a row that did not bring the target back
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    update_interval: 10s
+    lambda: |-
+      return id(wd)->outlet_cycles_since_ok(${n});
+
+text_sensor:
+  - platform: template
+    name: "Outlet ${n} state"                   # BOOT_GRACE, MONITORING, POWER_CYCLING_OFF, POST_REBOOT_GRACE, BACKOFF, MANUAL_OFF, DISABLED
+    update_interval: 2s
+    lambda: |-
+      return std::string(id(wd)->outlet_state_name(${n}));
+  - platform: template
+    name: "Outlet ${n} last power cycle reason" # none, check_failed, wifi_timeout, manual
+    entity_category: diagnostic
+    update_interval: 10s
+    lambda: |-
+      return std::string(id(wd)->outlet_last_reason_name(${n}));
+  - platform: template
+    name: "Outlet ${n} last check"
+    entity_category: diagnostic
+    update_interval: 10s
+    lambda: |-
+      return id(wd)->outlet_last_check_text(${n});
+
+binary_sensor:
+  - platform: template
+    name: "Outlet ${n} relay energized"         # the load is unpowered right now (DRY_RUN: it would be)
+    lambda: |-
+      return id(wd)->outlet_relay_energized(${n});
+  - platform: template
+    name: "Outlet ${n} target reachable"        # result of the latest check; unknown after boot and after a power cycle
+    device_class: connectivity
+    lambda: |-
+      if (!id(wd)->outlet_have_check(${n})) return {};
+      return id(wd)->outlet_last_check_ok(${n});
+
+switch:
+  - platform: template
+    name: "Outlet ${n} monitoring paused"       # maintenance: no automatic power cycle while on. Always off after a reset (safe default)
+    restore_mode: ALWAYS_OFF
+    lambda: |-
+      return id(wd)->outlet_paused(${n});
+    turn_on_action:
+      - lambda: |-
+          id(wd)->set_paused(${n}, true);
+    turn_off_action:
+      - lambda: |-
+          id(wd)->set_paused(${n}, false);
+  - platform: template
+    name: "Outlet ${n} power"                   # ON = load powered. OFF holds the relay energized until ON (owner command; never automatic)
+    restore_mode: DISABLED                      # a reset always leaves the load powered (Normally Closed)
+    lambda: |-
+      return !id(wd)->outlet_relay_energized(${n});
+    turn_on_action:
+      - lambda: |-
+          id(wd)->command_on(${n});
+    turn_off_action:
+      - lambda: |-
+          id(wd)->command_off(${n});
+
+button:
+  - platform: template
+    name: "Outlet ${n} reboot"                  # one full power cycle now (grace periods skipped); honors dry_run; does not touch the backoff
+    on_press:
+      - lambda: |-
+          id(wd)->command_reboot(${n});

@@ -1,7 +1,8 @@
 // UNODE network watchdog node: ESPHome glue around the hardware-independent state machine (wdog_core.h).
-// Pings one or more LAN targets (optionally a HTTP GET too) and power-cycles a Normally Closed relay when they stop
-// answering. Design, wiring and bench tests: docs/watchdog-node.md.
+// Up to 4 independent outlets. Each pings its own LAN target (optionally a HTTP GET too) and power-cycles its own
+// Normally Closed relay when the target stops answering. Design, wiring and bench tests: docs/watchdog-node.md.
 #pragma once
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -12,6 +13,7 @@
 
 #include "http_probe.h"
 #include "ping_probe.h"
+#include "stagger.h"
 #include "wdog_core.h"
 
 namespace esphome {
@@ -20,66 +22,64 @@ namespace unode_wdog {
 class UnodeWdog : public Component {
  public:
   // ---- settings, called by the generated code ---------------------------------------------------------------------
-  void set_relay_pin(InternalGPIOPin *pin) { this->relay_pin_ = pin; }
+  void set_device(const char *v) { this->device_ = v; }
   void set_relay_active_low(bool v) { this->active_low_ = v; }
   void set_status_led_pin(GPIOPin *pin) { this->led_pin_ = pin; }
   void set_dry_run(bool v) { this->dry_run_ = v; }
-  void set_mode(wdog_core::Mode m) { this->cfg_.mode = m; }
-  void set_health_all_ok(bool v) { this->all_ok_policy_ = v; }
-  void add_target(const char *text, uint32_t ip4_net_order) { this->targets_.push_back({text, ip4_net_order}); }
-  void set_ping_count(uint8_t v) { this->ping_count_ = v; }
-  void set_ping_timeout_ms(uint32_t v) { this->ping_timeout_ms_ = v; }
-  void set_boot_grace_ms(uint32_t v) { this->cfg_.boot_grace_ms = v; }
-  void set_check_interval_ms(uint32_t v) { this->cfg_.check_interval_ms = v; }
-  void set_off_duration_ms(uint32_t v) { this->cfg_.off_duration_ms = v; }
-  void set_max_failures(uint8_t v) { this->cfg_.max_failures = v; }
-  void set_wifi_fail_timeout_ms(uint32_t v) { this->cfg_.wifi_fail_timeout_ms = v; }
-  void clear_backoff_steps() { this->cfg_.backoff_n = 0; }
+  void set_stagger_delay_ms(uint32_t v) { this->gate_.set_delay(v); }
+  void set_link_settle_ms(uint32_t v) { this->link_settle_ms_ = v; }
+  void set_uplink_reboot_timeout_ms(uint32_t v) { this->uplink_reboot_ms_ = v; }
+  void set_manual_off_max_ms(uint32_t v) { this->manual_off_max_ms_ = v; }
+  void set_status_log_interval_ms(uint32_t v) { this->log_ms_ = v; }
+  void clear_backoff_steps() { this->backoff_n_ = 0; }
   void add_backoff_step_ms(uint32_t v) {
-    if (this->cfg_.backoff_n < wdog_core::MAX_BACKOFF_STEPS)
-      this->cfg_.backoff_ms[this->cfg_.backoff_n++] = v;
+    if (this->backoff_n_ < wdog_core::MAX_BACKOFF_STEPS)
+      this->backoff_ms_[this->backoff_n_++] = v;
   }
-  void set_rssi_log_interval_ms(uint32_t v) { this->rssi_log_ms_ = v; }
-  void set_http_check(const char *host, uint16_t port, const char *path, uint32_t timeout_ms, uint16_t fail_from) {
-    this->http_host_ = host;
-    this->http_port_ = port;
-    this->http_path_ = path;
-    this->http_timeout_ms_ = timeout_ms;
-    this->http_fail_from_ = fail_from;
-  }
+  void add_outlet(const char *name, bool enabled, const char *target_text, uint32_t target_ip4, InternalGPIOPin *pin,
+                  wdog_core::Mode mode, uint32_t boot_grace_ms, uint32_t check_interval_ms, uint32_t off_duration_ms,
+                  uint8_t max_failures, uint32_t link_fail_timeout_ms, uint8_t ping_count, uint32_t ping_timeout_ms,
+                  uint16_t http_port, const char *http_host, const char *http_path, uint32_t http_timeout_ms,
+                  uint16_t http_fail_from);
 
   // ---- Component --------------------------------------------------------------------------------------------------
   void setup() override;
   void loop() override;
   void dump_config() override;
-  /// Before the GPIO outputs (HARDWARE): the relay pin must be driven inactive as early as the firmware can.
+  /// Before the GPIO outputs (HARDWARE): the relay pins must be driven inactive as early as the firmware can.
   float get_setup_priority() const override { return setup_priority::IO; }
 
-  // ---- commands and diagnostics, for the template entities in YAML ----------------------------------------------
-  /// Power-cycle now (bench test or maintenance). Honors dry_run. False if a cycle is already running.
-  bool request_manual_cycle();
-  void set_paused(bool paused);
-  bool paused() const { return this->core_.paused(); }
+  // ---- commands: nullptr = done, otherwise the reason it was refused ---------------------------------------------
+  const char *command_reboot(size_t i);  ///< power-cycle now (off_duration_ms, then grace). Honors dry_run.
+  const char *command_off(size_t i);     ///< hold the relay energized (load unpowered) until command_on()
+  const char *command_on(size_t i);      ///< release a hold (load powered again, then a grace period)
+  void set_paused(size_t i, bool paused);
+
+  // ---- diagnostics, for the template entities in YAML and for the HTTP handler. Out of range = a harmless default. ----
+  size_t outlet_count() const { return this->outlets_.size(); }
   bool dry_run() const { return this->dry_run_; }
-  const char *state_name() const { return wdog_core::state_name(this->core_.state()); }
-  const char *last_reason_name() const { return wdog_core::reason_name(this->core_.last_reason()); }
-  uint8_t failures() const { return this->core_.failures(); }
-  uint8_t max_failures() const { return this->cfg_.max_failures; }
-  uint32_t total_reboots() const { return this->core_.total_reboots(); }
-  uint8_t cycles_since_ok() const { return this->core_.cycles_since_ok(); }
-  uint32_t seconds_to_next_event() const { return this->core_.remaining_ms(millis()) / 1000; }
-  uint32_t next_backoff_s() const { return this->core_.next_backoff_ms() / 1000; }
-  bool relay_energized() const { return this->core_.relay_on(); }
-  bool have_check() const { return this->core_.have_check(); }
-  bool last_check_ok() const { return this->core_.last_check_ok(); }
-  const std::string &last_check_text() const { return this->last_check_text_; }
+  const char *device() const { return this->device_.c_str(); }
+  uint32_t stagger_delay_ms() const { return this->gate_.delay(); }
+  bool link_up() const;  ///< our own uplink: Wi-Fi, or Ethernet with a link and an IP
+  const char *outlet_name(size_t i) const;
+  const char *outlet_target(size_t i) const;
+  bool outlet_enabled(size_t i) const;
+  const char *outlet_state_name(size_t i) const;  ///< a state of wdog_core, or DISABLED
+  const char *outlet_last_reason_name(size_t i) const;
+  uint8_t outlet_failures(size_t i) const;
+  uint8_t outlet_max_failures(size_t i) const;
+  uint32_t outlet_total_reboots(size_t i) const;
+  uint8_t outlet_cycles_since_ok(size_t i) const;
+  uint32_t outlet_seconds_to_next_event(size_t i) const;
+  uint32_t outlet_next_backoff_s(size_t i) const;
+  bool outlet_relay_energized(size_t i) const;  ///< the relay as applied (in DRY_RUN: as it would be applied)
+  bool outlet_energize_pending(size_t i) const;  ///< decided, waiting for its turn (stagger)
+  bool outlet_paused(size_t i) const;
+  bool outlet_have_check(size_t i) const;
+  bool outlet_last_check_ok(size_t i) const;
+  const std::string &outlet_last_check_text(size_t i) const;
 
  protected:
-  struct Target {
-    std::string text;
-    uint32_t ip4;
-  };
-  enum Stage : uint8_t { STAGE_PING, STAGE_HTTP };
   struct Persist {
     uint32_t magic;
     uint32_t total_reboots;
@@ -87,49 +87,71 @@ class UnodeWdog : public Component {
     uint8_t last_reason;
     uint16_t pad;
   };
+  enum Stage : uint8_t { STAGE_PING, STAGE_HTTP };
+  struct Outlet {
+    // settings
+    std::string name;
+    std::string target_text;
+    uint32_t target_ip4{0};
+    bool enabled{true};
+    InternalGPIOPin *pin{nullptr};
+    uint8_t ping_count{3};
+    uint32_t ping_timeout_ms{1000};
+    uint16_t http_port{0};
+    std::string http_host;
+    std::string http_path{"/"};
+    uint32_t http_timeout_ms{3000};
+    uint16_t http_fail_from{500};
+    wdog_core::Config cfg;
+    // run time
+    wdog_core::Core core{cfg};
+    ESPPreferenceObject pref;
+    bool applied{false};  // the relay as applied (the pin, or in DRY_RUN what the pin would be)
+    wdog_core::State last_state{wdog_core::BOOT_GRACE};
+    std::string last_check_text{"no check yet"};
+  };
 
-  void start_check_(uint32_t now);
+  const Outlet *get_(size_t i) const { return i < this->outlets_.size() ? this->outlets_[i].get() : nullptr; }
+  Outlet *get_(size_t i) { return i < this->outlets_.size() ? this->outlets_[i].get() : nullptr; }
+
+  void start_check_(size_t idx, uint32_t now);
   void poll_check_(uint32_t now);
-  void ping_next_target_(uint32_t now);
+  void ping_start_(uint32_t now);
   void finish_check_(uint32_t now, bool ok);
   void abort_check_(uint32_t now, const char *why);
   void drive_outputs_(uint32_t now);
-  void save_persist_();
+  void apply_relay_(size_t idx, bool on, uint32_t now);
+  void save_persist_(size_t idx);
+  void log_status_();
+  void check_uplink_recovery_(uint32_t now, bool link_up);
 
   // settings
-  InternalGPIOPin *relay_pin_{nullptr};
+  std::string device_{"unode-wdog"};
   GPIOPin *led_pin_{nullptr};
   bool active_low_{true};
   bool dry_run_{false};
-  bool all_ok_policy_{false};
-  std::vector<Target> targets_;
-  uint8_t ping_count_{3};
-  uint32_t ping_timeout_ms_{1000};
-  uint32_t rssi_log_ms_{60000};
-  std::string http_host_;
-  uint16_t http_port_{0};  // 0 = no HTTP check
-  std::string http_path_{"/"};
-  uint32_t http_timeout_ms_{3000};
-  uint16_t http_fail_from_{500};
-  wdog_core::Config cfg_;
+  uint32_t link_settle_ms_{10000};
+  uint32_t uplink_reboot_ms_{600000};
+  uint32_t manual_off_max_ms_{0};
+  uint32_t log_ms_{60000};
+  uint32_t backoff_ms_[wdog_core::MAX_BACKOFF_STEPS] = {300000, 900000, 1800000, 3600000, 7200000, 14400000, 21600000, 0};
+  uint8_t backoff_n_{7};
+  std::vector<std::unique_ptr<Outlet>> outlets_;
 
   // run time
-  wdog_core::Core core_{cfg_};
-  PingProbe ping_;
+  wdog_core::StaggerGate gate_;
+  PingProbe ping_;  // one probe for all outlets: the checks run one after the other
   HttpProbe http_;
-  ESPPreferenceObject pref_;
-  bool check_active_{false};
+  int active_{-1};  // the outlet whose check is running, -1 = the probe is free
+  size_t check_rr_{0};
+  size_t out_rr_{0};
   Stage stage_{STAGE_PING};
-  uint8_t target_idx_{0};
-  bool ping_wait_start_{false};  // the next target's probe could not start yet (ESP32: old session still ending)
-  bool ping_any_ok_{false};
-  bool ping_all_ok_{true};
+  bool ping_wait_start_{false};  // the probe could not start yet (ESP32: old session still ending)
   uint32_t check_started_ms_{0};
   std::string check_text_;
-  std::string last_check_text_{"no check yet"};
-  wdog_core::State last_state_{wdog_core::BOOT_GRACE};
-  bool relay_applied_{false};
-  uint32_t last_rssi_log_{0};
+  uint32_t last_log_{0};
+  bool link_down_{false};
+  uint32_t link_down_since_{0};
 };
 
 }  // namespace unode_wdog

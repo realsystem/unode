@@ -26,17 +26,19 @@ topic readwrite unode/camper_01/#
 topic write homeassistant/+/unode-camper-01/+/config
 topic read homeassistant/status
 
-# Watchdog node (docs/watchdog-node.md), UNVERIFIED on a broker: it publishes its states and availability and reads only its own
-# command topics (buttons, switch), so a copy of its firmware cannot press its own buttons. ESPHome's default MQTT topics.
-# user unode_wdog_01
-# topic read unode/wdog_01/+/+/command
-# topic write unode/wdog_01/status
-# topic write unode/wdog_01/debug
-# topic write unode/wdog_01/sensor/#
-# topic write unode/wdog_01/binary_sensor/#
-# topic write unode/wdog_01/text_sensor/#
-# topic write unode/wdog_01/switch/+/state
-# topic write homeassistant/+/unode-wdog-01/+/config
+# Watchdog node (docs/watchdog-node.md), UNVERIFIED on a broker: ESP32-C3 + W5500, node id unode_wdog_02 (the ESP8266 bench node is
+# wdog_00: same block with that name). It publishes its states and availability and reads only its own command topics (the
+# "Outlet N power" switches, "reboot" buttons and "monitoring paused" switches), so a copy of its firmware cannot press its own
+# buttons. ESPHome's default MQTT topics. Whoever may publish to .../command can cut power to a load: give that right to Home Assistant only.
+# user unode_wdog_02
+# topic read unode/wdog_02/+/+/command
+# topic write unode/wdog_02/status
+# topic write unode/wdog_02/debug
+# topic write unode/wdog_02/sensor/#
+# topic write unode/wdog_02/binary_sensor/#
+# topic write unode/wdog_02/text_sensor/#
+# topic write unode/wdog_02/switch/+/state
+# topic write homeassistant/+/unode-wdog-02/+/config
 # topic read homeassistant/status
 
 # Add every other existing MQTT user below, for example:

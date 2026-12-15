@@ -1,6 +1,6 @@
 // ICMP echo probe for the UNODE watchdog, one target at a time, never blocking.
 //   ESP8266: lwIP raw API (LWIP_RAW=1 and LWIP_ICMP=1 in the Arduino core's lwipopts.h, VERIFIED by reading it).
-//   ESP32 family (C3, C5, ...): the ESP-IDF "ping" session API (esp_ping_*), which runs its own task.
+//   ESP32 family (C3, ...): the ESP-IDF "ping" session API (esp_ping_*), which runs its own task.
 // Usage: start(), then poll() on every loop() until it stops returning RUNNING. Call poll() also while idle: on the
 // ESP32 it releases a finished session. UNVERIFIED on hardware until the bench tests (docs/watchdog-node.md).
 #pragma once
