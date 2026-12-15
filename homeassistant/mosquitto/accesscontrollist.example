@@ -26,6 +26,19 @@ topic readwrite unode/camper_01/#
 topic write homeassistant/+/unode-camper-01/+/config
 topic read homeassistant/status
 
+# Watchdog node (docs/watchdog-node.md), UNVERIFIED on a broker: it publishes its states and availability and reads only its own
+# command topics (buttons, switch), so a copy of its firmware cannot press its own buttons. ESPHome's default MQTT topics.
+# user unode_wdog_01
+# topic read unode/wdog_01/+/+/command
+# topic write unode/wdog_01/status
+# topic write unode/wdog_01/debug
+# topic write unode/wdog_01/sensor/#
+# topic write unode/wdog_01/binary_sensor/#
+# topic write unode/wdog_01/text_sensor/#
+# topic write unode/wdog_01/switch/+/state
+# topic write homeassistant/+/unode-wdog-01/+/config
+# topic read homeassistant/status
+
 # Add every other existing MQTT user below, for example:
 # user zigbee2mqtt
 # topic readwrite zigbee2mqtt/#
